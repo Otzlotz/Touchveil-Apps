@@ -18,6 +18,7 @@ const VACUUMTUBE = process.env.TOUCHVEIL_YOUTUBE_VACUUMTUBE || path.join(__dirna
 // Shown instead of YouTube, for tests.
 const TEST_PAGE = process.env.TOUCHVEIL_YOUTUBE_TEST_PAGE
 
+const WIDE_CSS = fs.readFileSync(path.join(__dirname, 'wide.css'), 'utf8')
 const HIDDEN_FPS = 2 // enough for the preview in Touchveil's list
 const BACK_KEY = 32769 // gamepad B, "back" in YouTube's TV interface
 
@@ -127,6 +128,7 @@ function connect(win) {
         videoButtons = videoOpen
     }
     showButtons(false)
+    contents.on('dom-ready', () => contents.insertCSS(WIDE_CSS).catch(() => {}))
     // YouTube's TV interface is one page; an open video is .../tv#/watch?v=...
     const navigated = () => showButtons(new URL(contents.getURL()).hash.startsWith('#/watch'))
     contents.on('did-navigate', navigated)

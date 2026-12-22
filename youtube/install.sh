@@ -54,7 +54,7 @@ tar xzf "$ARCHIVE" -C "$DIR.new" --strip-components=1
 # Electron starts resources/app when there is no app.asar.
 mv "$DIR.new/resources/app.asar" "$DIR.new/resources/vacuumtube.asar"
 mkdir "$DIR.new/resources/app"
-cp app/*.js app/package.json "$DIR.new/resources/app/"
+cp app/*.js app/*.css app/package.json "$DIR.new/resources/app/"
 cp target/release/libtouchveil_electron.so "$DIR.new/resources/app/touchveil.node"
 rm -rf "$DIR"
 mv "$DIR.new" "$DIR"

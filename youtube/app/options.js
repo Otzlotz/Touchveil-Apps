@@ -35,13 +35,22 @@ function parseArgs(args) {
 // VacuumTube's settings on the first start; later its own settings page decides.
 const FIRST_SETTINGS = {
     touch_overlay: false, // its on-screen arrows would cover most of a wide, low screen
-    features_enabled: true,
-    ultrawide_feature: true,
+}
+// On every start.
+const FIXED_SETTINGS = {
+    ultrawide_feature: false, // stretches every page, also those that cannot fill it; see wide.css
     auto_update: false // install.sh pins the version
 }
 
 function seedConfig(file) {
-    if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(FIRST_SETTINGS, null, 4))
+    let settings = FIRST_SETTINGS
+    try {
+        settings = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch (err) {
+        // A broken file is VacuumTube's to back up and replace.
+        if (err.code !== 'ENOENT') return
+    }
+    fs.writeFileSync(file, JSON.stringify({ ...settings, ...FIXED_SETTINGS }, null, 4))
 }
 
 // Where the buttons lie over the picture (x, y, width, height from 0 to 1): a column on

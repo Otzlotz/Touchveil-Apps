@@ -1,0 +1,27 @@
+/*
+ * YouTube's TV interface is laid out for 16:9 and centers itself on a wider screen. The
+ * pages made of rows of videos can fill the whole width; YouTube names the kind of page
+ * in the body's class. All others (choosing an account, signing in, search, settings)
+ * stay as they are: stretched, they would stick to the left.
+ * The list of elements comes from VacuumTube's "Ultrawide Support".
+ */
+body.WEB_PAGE_TYPE_BROWSE :is(
+    div#container,
+    yt-virtual-list,
+    ytlr-section-list-renderer,
+    ytlr-horizontal-list-renderer,
+    ytlr-tv-surface-content-renderer,
+    div[idomkey="shadow"],
+    ytlr-two-column-renderer,
+    yt-route
+) {
+    width: 100vw !important;
+    min-width: 100vw !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+}
+
+/* Dialogs over such a page: in the middle. */
+body.WEB_PAGE_TYPE_BROWSE yt-unified-overlay-stage {
+    left: max(0px, calc(50vw - 100vh * 8 / 9)) !important;
+}

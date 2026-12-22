@@ -1,7 +1,10 @@
 // node --test tests/*.test.js
 const test = require('node:test')
 const assert = require('node:assert')
-const { parseArgs, layout } = require('../app/options.js')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { parseArgs, seedConfig, layout } = require('../app/options.js')
 const { Touches } = require('../app/touches.js')
 
 test('command line', () => {
@@ -40,4 +43,20 @@ test('fingers become touch lists of the page', () => {
         ['touchEnd', [[2, 600, 250]]],
         ['touchCancel', []]
     ])
+})
+
+test('VacuumTube settings: own ones stay, the fixed ones do not', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'touchveil-'))
+    const file = path.join(dir, 'config.json')
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'))
+    seedConfig(file)
+    assert.strictEqual(read().touch_overlay, false)
+    fs.writeFileSync(file, JSON.stringify({ touch_overlay: true, ultrawide_feature: true }))
+    seedConfig(file)
+    assert.strictEqual(read().touch_overlay, true)
+    assert.strictEqual(read().ultrawide_feature, false)
+    fs.writeFileSync(file, '{broken')
+    seedConfig(file)
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), '{broken')
+    fs.rmSync(dir, { recursive: true })
 })
