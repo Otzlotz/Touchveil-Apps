@@ -24,6 +24,11 @@
     document.querySelector('#tap').onclick = () => { log('click'); location.hash = '/watch?v=test' }
     document.querySelector('#list').addEventListener('scrollend', (e) => log(`scrolled/${e.target.scrollTop > 100}`))
     document.addEventListener('keydown', (e) => { log(`key/${e.keyCode}`); if (e.keyCode === 32769) location.hash = '' })
+    // What YouTube's page has for opening another page.
+    window._yttv = { other: {}, app: { instance: { resolveCommand(command) {
+        log(`open/${command.browseEndpoint?.browseId || Object.keys(command)[0]}`)
+        location.hash = '/browse'
+    } } } }
     const video = document.querySelector('video')
     video.onplay = () => log('play')
     video.onpause = () => log('pause')

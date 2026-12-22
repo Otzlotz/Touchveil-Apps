@@ -53,20 +53,23 @@ function seedConfig(file) {
     fs.writeFileSync(file, JSON.stringify({ ...settings, ...FIXED_SETTINGS }, null, 4))
 }
 
-// Where the buttons lie over the picture (x, y, width, height from 0 to 1): a column on
-// the right, beside a centered 16:9 video on a wide screen. It keeps clear of the edge,
-// where Touchveil's panel gesture starts.
-function layout(width, height, count) {
+// Where the buttons lie over the picture (x, y, width, height from 0 to 1): four on the
+// right, and four on the left if there is room beside a centered 16:9 video. Both keep
+// clear of the edges, where Touchveil's gestures start.
+const ROWS = 4
+function layout(width, height) {
     const gap = height * 0.02
     const w = Math.min(width * 0.1, height * 0.25)
-    const h = Math.min((height - gap * (count + 1)) / count, w)
-    const x = width * 0.95 - w
-    return Array.from({ length: count }, (_, i) => [
+    const h = Math.min((height - gap * (ROWS + 1)) / ROWS, w)
+    const margin = width * 0.05
+    const column = (x) => Array.from({ length: ROWS }, (_, i) => [
         x / width,
-        (height - (count - i) * (h + gap)) / height,
+        (height - (ROWS - i) * (h + gap)) / height,
         w / width,
         h / height
     ])
+    const beside = (width - height * 16 / 9) / 2
+    return [...column(width - margin - w), ...(margin + w <= beside ? column(margin) : [])]
 }
 
 module.exports = { parseArgs, seedConfig, layout }

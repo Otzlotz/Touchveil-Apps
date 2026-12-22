@@ -28,12 +28,21 @@ const pressKey = (code) => `for (const type of ['keydown', 'keyup']) {
     const e = new Event(type); e.keyCode = ${code}; document.dispatchEvent(e)
 }`
 const withVideo = (action) => `{ const v = document.querySelector('video'); if (v) { ${action} } }`
-// From top to bottom; `video`: only there while a video is open.
+// YouTube's own way to open a page, found as VacuumTube does (resolveCommandModifiers.js).
+const open = (command) => `Object.values(window._yttv || {}).find((v) => v?.instance?.resolveCommand)
+    ?.instance.resolveCommand(${JSON.stringify(command)})`
+const openTab = (browseId) => open({ browseEndpoint: { browseId } })
+// On the right, then on the left, each from top to bottom; `video`: only there while a
+// video is open. The left ones replace YouTube's menu, which is missing then.
 const BUTTONS = [
     { label: '+ 10 s', video: true, script: withVideo('v.currentTime = Math.min(v.duration || 0, v.currentTime + 10)') },
     { label: '- 10 s', video: true, script: withVideo('v.currentTime = Math.max(0, v.currentTime - 10)') },
     { label: 'Play / Pause', video: true, script: withVideo('if (v.paused) v.play(); else v.pause()') },
-    { label: 'Back', script: pressKey(BACK_KEY) }
+    { label: 'Back', script: pressKey(BACK_KEY) },
+    { label: 'Home', video: true, script: openTab('FEtopics') },
+    { label: 'Search', video: true, script: open({ searchEndpoint: { query: '' } }) },
+    { label: 'Subscriptions', video: true, script: openTab('FEsubscriptions') },
+    { label: 'Library', video: true, script: openTab('FElibrary') }
 ]
 
 let options
@@ -43,7 +52,7 @@ try {
     console.error(`touchveil-youtube: ${err.message}`)
     process.exit(2)
 }
-const place = layout(options.width, options.height, BUTTONS.length)
+const place = layout(options.width, options.height)
 
 const dataDir = path.join(electron.app.getPath('appData'), 'touchveil-youtube')
 fs.mkdirSync(dataDir, { recursive: true })
@@ -122,6 +131,7 @@ function connect(win) {
     const showButtons = (videoOpen) => {
         if (videoOpen === videoButtons) return
         BUTTONS.forEach(({ label, video }, i) => {
+            if (!place[i]) return
             if (!video || videoOpen) surface.setButton(i + 1, label, ...place[i])
             else if (videoButtons) surface.removeButton(i + 1)
         })

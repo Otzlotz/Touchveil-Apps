@@ -9,7 +9,7 @@
 # Needs sway, grim, pipewire, wireplumber, dbus-daemon, ffmpeg and python3. Checks that
 #   1. the app asks to be shown and Show shows the page,
 #   2. a tap clicks, two fingers arrive as two, a drag scrolls,
-#   3. the buttons play, pause, seek and go back, never reach the page as touches,
+#   3. the buttons play, pause, seek, go back and open the subscriptions, never reach the page as touches,
 #      and those for videos are only there while a video is open,
 #   4. the panel gesture cancels the fingers,
 #   5. the playing video arrives at a usable frame rate (printed).
@@ -181,11 +181,17 @@ expect web "/log/pause"
 tap $BX $BACK
 expect web "/log/key/32769"
 [ "$(grep -c /log/touchstart "$WORK/web.log")" = "$touches" ] || fail "a finger on a button reached the page"
+# From the video straight to the subscriptions, with the left column.
+tap 0.33 0.28
+sleep 0.5
+touches=$((touches + 1))
+tap 0.085 $PLAY
+expect web "/log/open/FEsubscriptions"
 sleep 0.5
 tap $BX $PLUS
 expect_more=$((touches + 1))
-[ "$(grep -c /log/touchstart "$WORK/web.log")" = "$expect_more" ] || fail "the video buttons stayed after Back"
-echo "ok: the buttons play, seek, pause and go back; those for videos only show with one"
+[ "$(grep -c /log/touchstart "$WORK/web.log")" = "$expect_more" ] || fail "the video buttons stayed after the video"
+echo "ok: the buttons play, seek, pause, go back and open the subscriptions; those for videos only show with one"
 
 send "down 4 0.995 0.4" "down 5 0.995 0.6"
 for x in 0.97 0.94 0.91 0.88 0.85; do send "move 4 $x 0.4" "move 5 $x 0.6"; done

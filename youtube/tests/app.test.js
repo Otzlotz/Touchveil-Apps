@@ -15,17 +15,17 @@ test('command line', () => {
     for (const bad of [['--size=1x1'], ['--fps=0'], ['--what'], ['a', 'b']]) assert.throws(() => parseArgs(bad))
 })
 
-test('the buttons lie on the picture, one below the other, clear of the right edge', () => {
-    for (const [w, h] of [[2560, 720], [1280, 800], [640, 360]]) {
-        const buttons = layout(w, h, 4)
-        let bottom = 0
-        for (const [x, y, bw, bh] of buttons) {
-            assert.ok(x >= 0 && x + bw <= 0.951 && y > bottom && y + bh <= 1)
-            bottom = y + bh
-        }
+test('the buttons lie in columns clear of the edges, the left one only beside the video', () => {
+    for (const [w, h, columns] of [[2560, 720, 2], [1280, 800, 1], [1920, 1080, 1], [640, 360, 1]]) {
+        const buttons = layout(w, h)
+        assert.strictEqual(buttons.length, columns * 4)
+        buttons.forEach(([x, y, bw, bh], i) => {
+            const above = i % 4 ? buttons[i - 1][1] + buttons[i - 1][3] : 0
+            assert.ok(x >= 0.049 && x + bw <= 0.951 && y > above && y + bh <= 1)
+        })
     }
-    // Beside a centered 16:9 video.
-    assert.ok(layout(2560, 720, 4)[0][0] * 2560 >= 1920)
+    const wide = layout(2560, 720)
+    assert.ok(wide[0][0] * 2560 >= 1920 && (wide[4][0] + wide[4][2]) * 2560 <= 640)
 })
 
 test('fingers become touch lists of the page', () => {
