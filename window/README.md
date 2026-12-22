@@ -2,7 +2,8 @@
 
 `touchveil-window PROGRAM` runs a Wayland program as a Touchveil app, in a compositor of
 its own that has no screen. The picture goes to the touchscreen through the Touchveil SDK
-as GPU buffers, the fingers arrive as real Wayland touches. The desktop's compositor is
+as GPU buffers (through memory where the driver cannot make them, as with NVIDIA), the
+fingers arrive as real Wayland touches. The desktop's compositor is
 not involved, so a game that grabs the pointer there does not matter.
 
 `touchveil-firefox` uses it for YouTube in Firefox, with a profile of its own and without
@@ -19,4 +20,4 @@ touchveil-firefox            # on the touchscreen
 ```
 
 `TOUCHVEIL_FIREFOX` names another Firefox, `TOUCHVEIL_RENDER_NODE` another GPU,
-`TOUCHVEIL_WINDOW_STATS=1` prints the frames of every second.
+`TOUCHVEIL_WINDOW_COPY=1` always takes the way through memory, `TOUCHVEIL_WINDOW_STATS=1` prints the frames of every second.

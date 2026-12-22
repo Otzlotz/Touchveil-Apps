@@ -55,14 +55,26 @@ fn main() -> ExitCode {
 
 fn run(options: &Options) -> Result<ExitCode, Error> {
     let (width, height) = options.size;
-    let surface = Surface::open(
-        &touchveil::Options::new(&options.title, width, height)
-            .app_name(&options.title)
-            .ask(options.ask)
-            .gpu(true),
-    )?;
+    let open = |gpu| {
+        Surface::open(
+            &touchveil::Options::new(&options.title, width, height)
+                .app_name(&options.title)
+                .ask(options.ask)
+                .gpu(gpu),
+        )
+    };
+    let copy = std::env::var_os("TOUCHVEIL_WINDOW_COPY").is_some();
+    let (surface, memory) = match (!copy).then(|| open(true)) {
+        Some(Ok(surface)) => (surface, None),
+        Some(Err(touchveil::Error::Gpu(e))) => {
+            eprintln!("touchveil-window: {e}; the picture goes through memory instead");
+            (open(false)?, Some(options.size))
+        }
+        Some(Err(e)) => return Err(e.into()),
+        None => (open(false)?, Some(options.size)),
+    };
     let mut display: Display<State> = Display::new()?;
-    let mut renderer = render::Renderer::new()?;
+    let mut renderer = render::Renderer::new(memory)?;
     let mut state = State::new(&display.handle(), &mut renderer, options)?;
     let listener = ListeningSocket::bind_auto("touchveil", 0..64)?;
     let socket = listener.socket_name().ok_or("no socket name")?.to_owned();
@@ -120,13 +132,9 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
             };
             let step = Duration::from_secs(1) / fps;
             next = (next + step).max(now);
-            if state.dirty {
-                if let Some(buffer) = surface.acquire_buffer()? {
-                    renderer.draw(&state, &buffer)?;
-                    surface.submit_buffer(buffer.id)?;
-                    state.dirty = false;
-                    frames += 1;
-                }
+            if state.dirty && renderer.send(&state, &surface)? {
+                state.dirty = false;
+                frames += 1;
             }
             state.send_frames();
         }
