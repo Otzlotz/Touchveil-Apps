@@ -9,7 +9,13 @@ not involved, so a game that grabs the pointer there does not matter.
 `touchveil-firefox` uses it for YouTube in Firefox, with a profile of its own and without
 tabs or an address bar:
 
-- An on-screen keyboard appears when a text field has the focus.
+- A tap on a text field brings the desktop's keyboard there: an invisible window on the
+  desktop takes the focus (layer shell, as in Hyprland and Sway). It goes back to the
+  window that had it on Enter in the search, Escape, *Done typing*, a tap beside the
+  field, on leaving the app, or after 20 seconds without a key. *Keyboard here* shows one
+  on the touchscreen instead, as does a desktop without a layer shell or a keyboard.
+- YouTube gets a slim top bar and uses the width of the screen (`firefox/userContent.css`;
+  `layout.css.devPixelsPerPx` in `firefox/user.js` is the zoom).
 - Beside a fullscreen video there are large buttons for 10 seconds back and on.
 - Leaving the app pauses what plays, coming back plays on.
 

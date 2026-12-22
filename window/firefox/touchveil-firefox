@@ -10,7 +10,7 @@ PROFILE=${XDG_DATA_HOME:-$HOME/.local/share}/touchveil-firefox/profile
 FIREFOX=${TOUCHVEIL_FIREFOX:-firefox}
 LINK=https://www.youtube.com/
 mkdir -p "$PROFILE/chrome"
-cp "$SHARE/userChrome.css" "$PROFILE/chrome/"
+cp "$SHARE/userChrome.css" "$SHARE/userContent.css" "$PROFILE/chrome/"
 
 if [ "${1:-}" = --setup ]; then
     grep -v -e stylesheets -e devPixelsPerPx "$SHARE/user.js" >"$PROFILE/user.js"
@@ -24,6 +24,6 @@ case ${1:-} in
     http*) LINK=$1; shift ;;
 esac
 export MOZ_ENABLE_WAYLAND=1
-unset GTK_IM_MODULE # the on-screen keyboard is told about text fields over Wayland
+unset GTK_IM_MODULE # text fields are announced over Wayland, for the keyboard
 exec "$(dirname "$(readlink -f "$0")")/touchveil-window" --title=YouTube "$@" -- \
     "$FIREFOX" --no-remote --profile "$PROFILE" "$LINK"

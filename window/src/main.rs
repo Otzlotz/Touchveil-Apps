@@ -6,6 +6,7 @@
 //!   touchveil-window [--title=NAME] [--size=2560x720] [--fps=60] [--no-ask] PROGRAM [ARGS]
 
 mod buttons;
+mod desk;
 mod keys;
 mod media;
 mod options;
@@ -121,6 +122,7 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
                 state.touch(event);
             }
         }
+        buttons.type_from_desk(&mut state);
         buttons.update(&surface, &mut state)?;
 
         let now = Instant::now();

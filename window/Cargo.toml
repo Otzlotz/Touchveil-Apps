@@ -11,6 +11,9 @@ publish = false
 touchveil-sdk = { git = "https://github.com/Otzlotz/touchveil-ai", rev = "b49bc0d13c2c2668532879a7deff66227534fa8f" }
 smithay = { version = "0.7.1", default-features = false, features = ["wayland_frontend", "desktop", "renderer_gl", "backend_drm", "backend_gbm"] }
 libc = "0.2"
+# The desktop's keyboard for text fields.
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 # Media controls of the program (MPRIS).
 zbus = "5"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

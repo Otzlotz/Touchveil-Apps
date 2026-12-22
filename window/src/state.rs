@@ -1,6 +1,7 @@
 //! The Wayland side: one screen, one seat with a touchscreen and a keyboard, every window
 //! as large as the screen.
 
+use crate::desk::Input;
 use crate::options::Options;
 use crate::render::Renderer;
 use crate::text_input::TextInput;
@@ -14,7 +15,7 @@ use smithay::desktop::{
 };
 use smithay::input::touch::{DownEvent, MotionEvent, TouchHandle, UpEvent};
 use smithay::input::{
-    keyboard::{FilterResult, KeyboardHandle},
+    keyboard::{FilterResult, KeyboardHandle, Keysym, Layout},
     pointer::CursorImageStatus,
     Seat, SeatHandler, SeatState,
 };
@@ -47,6 +48,10 @@ use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::wayland::viewporter::ViewporterState;
 use std::time::{Duration, Instant};
 use touchveil::Event;
+
+/// evdev codes.
+const CAPS_LOCK: u32 = 58;
+const NUM_LOCK: u32 = 69;
 
 pub struct State {
     compositor: CompositorState,
@@ -241,7 +246,6 @@ impl State {
 
     /// Presses and releases a key of the keyboard (evdev code) with `modifiers` held.
     pub fn press(&mut self, key: u32, modifiers: &[u32]) {
-        let keyboard = self.keyboard.clone();
         let down = modifiers
             .iter()
             .chain([&key])
@@ -251,12 +255,68 @@ impl State {
             .chain(modifiers.iter().rev())
             .map(|k| (*k, KeyState::Released));
         for (key, state) in down.chain(up) {
-            let (serial, time) = (SERIAL_COUNTER.next_serial(), self.time());
-            // xkb counts from 8.
-            keyboard.input::<(), _>(self, (key + 8).into(), state, serial, time, |_, _, _| {
-                FilterResult::Forward
-            });
+            self.key(key, state);
         }
+    }
+
+    /// Presses or releases one key. What it means in the keyboard's layout.
+    fn key(&mut self, key: u32, state: KeyState) -> Keysym {
+        let mut meaning = Keysym::NoSymbol;
+        let (serial, time) = (SERIAL_COUNTER.next_serial(), self.time());
+        // xkb counts from 8.
+        self.keyboard.clone().input::<(), _>(
+            self,
+            (key + 8).into(),
+            state,
+            serial,
+            time,
+            |_, _, sym| {
+                meaning = sym.modified_sym();
+                FilterResult::Forward
+            },
+        );
+        meaning
+    }
+
+    /// One thing the desktop's keyboard did. Whether it was Escape.
+    pub fn type_input(&mut self, input: Input) -> bool {
+        let keyboard = self.keyboard.clone();
+        match input {
+            Input::Keymap(text) => {
+                if let Err(e) = keyboard.set_keymap_from_string(self, text) {
+                    eprintln!("touchveil-window: the desktop's keyboard layout: {e}");
+                }
+            }
+            Input::Locks { caps, num, layout } => {
+                let now = keyboard.modifier_state();
+                if now.caps_lock != caps {
+                    self.press(CAPS_LOCK, &[]);
+                }
+                if now.num_lock != num {
+                    self.press(NUM_LOCK, &[]);
+                }
+                keyboard.with_xkb_state(self, |mut xkb| {
+                    if xkb.xkb().lock().unwrap().active_layout() != Layout(layout) {
+                        xkb.set_layout(Layout(layout));
+                    }
+                });
+            }
+            Input::Key(key, true) => {
+                self.key(key, KeyState::Pressed);
+            }
+            Input::Key(key, false) => {
+                // Not the end of a key that was pressed before the keyboard came here.
+                if keyboard.pressed_keys().contains(&(key + 8).into()) {
+                    return self.key(key, KeyState::Released) == Keysym::Escape;
+                }
+            }
+            Input::Lost => {
+                for key in keyboard.pressed_keys() {
+                    self.key(key.raw() - 8, KeyState::Released);
+                }
+            }
+        }
+        false
     }
 
     /// Tells the windows that a picture was shown: they may draw the next one.

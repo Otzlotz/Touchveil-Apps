@@ -1,6 +1,7 @@
-//! Touchveil's buttons over the picture: the on-screen keyboard while a text field waits
-//! for text, the jumps beside a fullscreen video, and *Back*.
+//! What a text field that waits for text gets: the desktop's keyboard, or one on the screen
+//! where there is none. And Touchveil's buttons over the picture: that keyboard, the jumps beside a fullscreen video, and *Back*.
 
+use crate::desk::{Desk, Input};
 use crate::keys::{self, Action, Key, Layer};
 use crate::media::{Command, Media};
 use crate::state::State;
@@ -11,7 +12,18 @@ use touchveil::{Button, Event, Surface};
 const REPEAT_AFTER: Duration = Duration::from_millis(450);
 const REPEAT_EVERY: Duration = Duration::from_millis(60);
 
+/// The desktop's keyboard comes when a tap has put the focus into a text field, not when a
+/// page does that by itself: someone may be typing or playing on the desktop. The program
+/// needs a moment to say that the tap was beside the field.
+const TAP: std::ops::Range<Duration> = Duration::from_millis(150)..Duration::from_secs(1);
+/// It goes back when nobody types.
+const IDLE: Duration = Duration::from_secs(20);
+/// How far a finger may move for a tap, of the screen's width or height.
+const TAP_MOVES: f32 = 0.02;
+
 /// The buttons that are not keys, after the largest keyboard.
+const DONE: u32 = 60;
+const ON_SCREEN: u32 = 61;
 const BACK: u32 = 62;
 const JUMP_BACK: u32 = 63;
 const JUMP_ON: u32 = 64;
@@ -29,6 +41,15 @@ fn jump_places((width, height): (u32, u32)) -> [[f32; 4]; 2] {
 
 pub struct Buttons {
     pub media: Media,
+    /// The desktop's keyboard, if there is one to be had.
+    desk: Option<Desk>,
+    /// It is ours since then, or since the last key.
+    typing: Option<Instant>,
+    /// The keyboard on the screen was asked for.
+    on_screen: bool,
+    /// The finger that may be a tap, and the last tap.
+    finger: Option<(u32, f32, f32)>,
+    tap: Option<Instant>,
     /// The buttons that are not keys and on screen now.
     others: Vec<u32>,
     german: bool,
@@ -45,6 +66,13 @@ impl Buttons {
     pub fn new(media: Media) -> Self {
         Self {
             media,
+            desk: Desk::connect()
+                .map_err(|e| eprintln!("touchveil-window: no keyboard from the desktop: {e}"))
+                .ok(),
+            typing: None,
+            on_screen: false,
+            finger: None,
+            tap: None,
             others: Vec::new(),
             german: keys::is_german(["LC_ALL", "LC_CTYPE", "LANG"].map(|v| std::env::var(v).ok())),
             layer: Layer::default(),
@@ -61,6 +89,8 @@ impl Buttons {
             // Keys act when the finger comes down: typing is faster that way.
             Event::ButtonDown { id: JUMP_BACK } => self.media.send(Command::Seek(-JUMP)),
             Event::ButtonDown { id: JUMP_ON } => self.media.send(Command::Seek(JUMP)),
+            Event::ButtonUp { id: DONE } => self.typing = None,
+            Event::ButtonUp { id: ON_SCREEN } => self.on_screen = true,
             Event::ButtonUp { id: BACK } => state.press(LEFT, &[ALT]),
             Event::ButtonDown { id } => {
                 if let Some(action) = self.keys.get(id as usize - 1).map(|k| k.action) {
@@ -70,9 +100,74 @@ impl Buttons {
             Event::ButtonUp { id } | Event::ButtonCancel { id } => {
                 self.held = self.held.filter(|(held, ..)| *held != id);
             }
+            Event::Down { id, x, y } => {
+                self.finger = Some((id, x, y));
+                return false;
+            }
+            Event::Move { id, x, y } => {
+                self.finger = self
+                    .finger
+                    .filter(|f| f.0 != id || (f.1 - x).abs().max((f.2 - y).abs()) < TAP_MOVES);
+                return false;
+            }
+            Event::Up { id } => {
+                if self.finger.take_if(|f| f.0 == id).is_some() {
+                    self.tap = Some(Instant::now());
+                }
+                return false;
+            }
+            Event::Cancel { .. } => {
+                self.finger = None;
+                return false;
+            }
             _ => return false,
         }
         true
+    }
+
+    /// Hands on what is typed on the desktop's keyboard.
+    pub fn type_from_desk(&mut self, state: &mut State) {
+        let Some(desk) = &mut self.desk else {
+            return;
+        };
+        let input = match desk.poll() {
+            Ok(input) => input,
+            Err(e) => {
+                eprintln!("touchveil-window: the desktop's keyboard: {e}");
+                self.desk = None;
+                self.typing = None;
+                vec![Input::Lost]
+            }
+        };
+        for input in input {
+            match input {
+                Input::Lost => self.typing = None,
+                Input::Key(..) => self.typing = self.typing.map(|_| Instant::now()),
+                _ => {}
+            }
+            if state.type_input(input) {
+                self.typing = None;
+            }
+        }
+    }
+
+    /// Takes the desktop's keyboard or gives it back. Whether that is the one to type on.
+    fn update_desk(&mut self, active: bool, shown: bool) -> bool {
+        let Some(desk) = self.desk.as_mut().filter(|d| d.has_keyboard()) else {
+            return false;
+        };
+        if !active {
+            self.on_screen = false;
+        }
+        let real = active && shown && !self.on_screen;
+        if !real || self.typing.is_some_and(|t| t.elapsed() > IDLE) {
+            self.typing = None;
+        } else if self.tap.is_some_and(|t| TAP.contains(&t.elapsed())) {
+            self.tap = None;
+            self.typing = Some(Instant::now());
+        }
+        desk.take(self.typing.is_some());
+        !self.on_screen
     }
 
     fn press(&mut self, id: u32, action: Action, state: &mut State) {
@@ -94,7 +189,10 @@ impl Buttons {
                     self.held = Some((id, key, Instant::now() + REPEAT_AFTER));
                 }
             }
-            Action::Hide => self.hidden = true,
+            Action::Hide => {
+                self.hidden = true;
+                self.on_screen = false;
+            }
         }
     }
 
@@ -104,12 +202,13 @@ impl Buttons {
             state.press(key, &[]);
             self.held = Some((id, key, at + REPEAT_EVERY));
         }
-        self.update_others(surface, state)?;
         let active = state.text_input.active();
+        let real = self.update_desk(active, surface.is_shown());
+        self.update_others(surface, state, active && real)?;
         if !active {
             self.hidden = false;
         }
-        let wanted = (active && !self.hidden).then_some(self.layer);
+        let wanted = (active && !real && !self.hidden).then_some(self.layer);
         if wanted == self.shown {
             return Ok(());
         }
@@ -137,11 +236,24 @@ impl Buttons {
         Ok(())
     }
 
-    fn update_others(&mut self, surface: &Surface, state: &State) -> Result<(), touchveil::Error> {
+    fn update_others(
+        &mut self,
+        surface: &Surface,
+        state: &State,
+        real: bool,
+    ) -> Result<(), touchveil::Error> {
         let [back, on] = jump_places((surface.width(), surface.height()));
         let typing = self.shown.is_some();
         let jumps = state.fullscreen && !typing && self.media.seekable();
+        let typing_there = self.desk.as_ref().is_some_and(Desk::focused);
         let all = [
+            (
+                DONE,
+                "Done typing",
+                [0.89, 0.86, 0.106, 0.12],
+                real && typing_there,
+            ),
+            (ON_SCREEN, "Keyboard here", [0.78, 0.86, 0.106, 0.12], real),
             (
                 BACK,
                 "Back",
