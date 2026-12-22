@@ -6,11 +6,12 @@
 #
 #   tests/app.sh path/to/touchveil-overlay path/to/touchveil-youtube [screenshot dir]
 #
-# Needs sway, grim, pipewire, wireplumber, dbus-daemon, ffmpeg and python3. Checks that
+# Needs sway, grim, pipewire, wireplumber, dbus-daemon, ffmpeg, wtype and python3.
+# Checks that
 #   1. the app asks to be shown and Show shows the page,
 #   2. a tap clicks, two fingers arrive as two, a drag scrolls,
-#   3. the buttons play, pause, seek, go back and open the subscriptions, never reach the page as touches,
-#      and those for videos are only there while a video is open,
+#   3. the bar plays, pauses, seeks, goes back and opens the subscriptions, its fingers never
+#      reach the page; Search takes the real keyboard,
 #   4. the panel gesture cancels the fingers and pauses the video, opening the app again
 #      plays on, but not a video that was paused by hand,
 #   5. the playing video arrives at a usable frame rate (printed).
@@ -150,19 +151,16 @@ tap "${SHOW_X:-0.596}" "${SHOW_Y:-0.629}"
 sleep 1
 shot 2-page
 
-# The buttons (options.js: a column on the right), from top to bottom.
-BX=0.915 PLUS=0.13 PLAY=0.63 BACK=0.87
+# The bar (bar.html) on the left, 112 pixels wide, from top to bottom.
+BX=0.02 SEARCH=0.19 SUBSCRIPTIONS=0.31 BACK=0.56 PLAY=0.69 PLUS=0.94
 
-# No video open: where + 10 s will be, the finger reaches the page.
-tap $BX $PLUS
-expect web "/log/touchstart/1/2342/94"
 tap 0.33 0.28
-expect web "/log/touchstart/1/845/202"
+expect web "/log/touchstart/1/733/202"
 expect web "/log/click"
 sleep 0.5
 send "down 1 0.5 0.8" "down 2 0.6 0.8"
 send "up 1" "up 2"
-expect web "/log/touchstart/2/1536/576"
+expect web "/log/touchstart/2/1424/576"
 send "down 3 0.2 0.8"
 for y in 0.7 0.6 0.5 0.4 0.3; do send "move 3 0.2 $y"; done
 send "up 3"
@@ -182,17 +180,26 @@ expect web "/log/pause"
 tap $BX $BACK
 expect web "/log/key/32769"
 [ "$(grep -c /log/touchstart "$WORK/web.log")" = "$touches" ] || fail "a finger on a button reached the page"
-# From the video straight to the subscriptions, with the left column.
+# From the video straight to the subscriptions.
 tap 0.33 0.28
 sleep 0.5
-touches=$((touches + 1))
-tap 0.085 $PLAY
+tap $BX $SUBSCRIPTIONS
 expect web "/log/open/FEsubscriptions"
+plays=$(grep -c "/log/play " "$WORK/web.log")
+tap $BX $PLAY
+[ "$(grep -c "/log/play " "$WORK/web.log")" = "$plays" ] || fail "Play did something without a video"
+echo "ok: the bar plays, seeks, pauses, goes back and opens the subscriptions"
+
+tap $BX $SEARCH
+expect web "/log/search/ "
+sleep 1.5
+shot 4-search
+wtype -s 300 "big buck" # its first keys get lost without a pause
+wtype -s 300 -k Return
+expect web "/log/search/big%20buck"
 sleep 0.5
-tap $BX $PLUS
-expect_more=$((touches + 1))
-[ "$(grep -c /log/touchstart "$WORK/web.log")" = "$expect_more" ] || fail "the video buttons stayed after the video"
-echo "ok: the buttons play, seek, pause, go back and open the subscriptions; those for videos only show with one"
+swaymsg -t get_tree | grep -q '"Search YouTube"' && fail "the search window stayed"
+echo "ok: the search takes the real keyboard"
 
 # Leaves the app with the panel gesture.
 leave() {
@@ -217,15 +224,15 @@ tap $BX $PLAY
 sleep 0.5
 plays=$(count play) pauses=$(count pause)
 leave
-shot 4-panel
+shot 5-panel
 expect web "/log/touchcancel/"
 [ "$(count pause)" = $((pauses + 1)) ] || fail "leaving did not pause the video"
-come_back 5-list
-shot 6-back
+come_back 6-list
+shot 7-back
 [ "$(count play)" = $((plays + 1)) ] || fail "the video did not play on"
 tap $BX $PLAY
 leave
-come_back 7-list
+come_back 8-list
 [ "$(count play)" = $((plays + 1)) ] || fail "a video paused by hand played on"
 echo "ok: the panel gesture takes the fingers back and pauses, coming back plays on"
 echo "ok: the video arrived with $fps frames a second (2560x720, no GPU)"

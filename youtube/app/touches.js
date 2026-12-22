@@ -2,7 +2,8 @@
 // each one lists every finger that is down).
 
 class Touches {
-    // `picture`: its width and height in pixels.
+    // `picture`: the page's `left` edge, `width` and `height` in pixels, in a picture
+    // `whole` pixels wide.
     constructor(picture, send) {
         this.picture = picture
         this.send = send
@@ -13,7 +14,7 @@ class Touches {
         if (kind === 'down' || kind === 'move') {
             const point = {
                 id,
-                x: x * this.picture.width,
+                x: Math.min(this.picture.width - 1, Math.max(0, x * this.picture.whole - this.picture.left)),
                 y: y * this.picture.height
             }
             if (kind === 'move' && !this.fingers.has(id)) return

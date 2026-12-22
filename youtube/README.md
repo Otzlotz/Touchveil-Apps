@@ -2,16 +2,18 @@
 
 [VacuumTube](https://github.com/shy1132/VacuumTube) (MIT), a desktop program around
 YouTube's TV interface, as a Touchveil touch app: home, search, subscriptions, playlists
-and sign-in come from YouTube itself. Tap tiles, drag lists. Touchveil draws buttons over
-the picture on the right: *Back*, and while a video is open also *Play / Pause*, *- 10 s*
-and *+ 10 s*. A screen wider than 16:9 then has *Home*, *Search*, *Subscriptions* and
-*Library* on the left, because YouTube's own menu is missing in a video. Touchveil's
-panel gesture leaves the app. That pauses the video; it plays on when you open the app
-again from "Touch apps", unless you had paused it yourself.
+and sign-in come from YouTube itself. Tap tiles, drag lists.
 
-Your own buttons can go over it too (`[[streams.overlay]]` in Touchveil's config); there
-`send = 1` to `8` presses *+ 10 s*, *- 10 s*, *Play / Pause*, *Back*, *Home*, *Search*,
-*Subscriptions* and *Library*.
+A bar on the left is always there, because YouTube's own menu is missing in a video:
+*Home*, *Search*, *Subscriptions*, *Library*, *Back*, and for an open video *Play / Pause*,
+*- 10 s* and *+ 10 s*. *Search* also opens a small window on the desktop, so you can type
+with your keyboard: Enter searches, Escape closes it.
+
+Touchveil's panel gesture leaves the app. That pauses the video; it plays on when you open
+the app again from "Touch apps", unless you had paused it yourself.
+
+Buttons of your own can go over the picture too (`[[streams.overlay]]` in Touchveil's
+config); there `send = 1` to `8` presses the bar's buttons, counted from the top.
 
 ## Install
 
@@ -40,7 +42,9 @@ ads and hides its on-screen arrows here (`touch_overlay`).
 `app/` where Electron looks first; VacuumTube's own code stays unchanged beside it.
 `app/main.js` gives it an offscreen window in place of the normal one. Every `paint`
 goes through the addon to Touchveil; fingers become `Input.dispatchTouchEvent`. The
-buttons act on the page's `<video>` element, *Back* sends the gamepad's B key.
+bar (`app/bar.html`) is a second offscreen window, drawn beside YouTube in the same
+picture. *Play* and the jumps act on the page's `<video>` element, *Back* sends the
+gamepad's B key.
 
 The picture is copied over the CPU. While the app is not shown it draws 2 frames a second.
 

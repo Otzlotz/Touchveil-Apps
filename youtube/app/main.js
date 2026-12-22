@@ -1,5 +1,6 @@
 // Runs VacuumTube (YouTube's TV interface) as a Touchveil touch app: its window is drawn
-// offscreen, the picture goes to the touchscreen, the fingers come back as touches.
+// offscreen, the picture goes to the touchscreen, the fingers come back as touches. A bar
+// of our own (bar.html) lies to the left of it in the same picture.
 //
 // VacuumTube itself is not changed. It lies next to this folder as vacuumtube.asar and
 // gets our window class in place of Electron's (see `hookElectron`).
@@ -11,8 +12,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const electron = require('electron')
 const { Surface } = require('./touchveil.node')
-const { parseArgs, seedConfig, layout } = require('./options.js')
+const { parseArgs, seedConfig } = require('./options.js')
 const { Touches } = require('./touches.js')
+const { Bar, barWidth } = require('./bar.js')
 
 const VACUUMTUBE = process.env.TOUCHVEIL_YOUTUBE_VACUUMTUBE || path.join(__dirname, '../vacuumtube.asar')
 // Shown instead of YouTube, for tests.
@@ -35,17 +37,17 @@ const PLAY_ON_RETURN = withVideo('if (window.touchveilPaused === v) v.play(); wi
 const open = (command) => `Object.values(window._yttv || {}).find((v) => v?.instance?.resolveCommand)
     ?.instance.resolveCommand(${JSON.stringify(command)})`
 const openTab = (browseId) => open({ browseEndpoint: { browseId } })
-// On the right, then on the left, each from top to bottom; `video`: only there while a
-// video is open. The left ones replace YouTube's menu, which is missing then.
+const search = (query) => open({ searchEndpoint: { query } })
+// The bar's buttons from top to bottom, as in bar.html. `video`: only while one is open.
 const BUTTONS = [
-    { label: '+ 10 s', video: true, script: withVideo('v.currentTime = Math.min(v.duration || 0, v.currentTime + 10)') },
-    { label: '- 10 s', video: true, script: withVideo('v.currentTime = Math.max(0, v.currentTime - 10)') },
-    { label: 'Play / Pause', video: true, script: withVideo('if (v.paused) v.play(); else v.pause()') },
-    { label: 'Back', script: pressKey(BACK_KEY) },
-    { label: 'Home', video: true, script: openTab('FEtopics') },
-    { label: 'Search', video: true, script: open({ searchEndpoint: { query: '' } }) },
-    { label: 'Subscriptions', video: true, script: openTab('FEsubscriptions') },
-    { label: 'Library', video: true, script: openTab('FElibrary') }
+    { script: openTab('FEtopics') },
+    { script: search(''), keyboard: true },
+    { script: openTab('FEsubscriptions') },
+    { script: openTab('FElibrary') },
+    { script: pressKey(BACK_KEY) },
+    { video: true, script: withVideo('if (v.paused) v.play(); else v.pause()') },
+    { video: true, script: withVideo('v.currentTime = Math.max(0, v.currentTime - 10)') },
+    { video: true, script: withVideo('v.currentTime = Math.min(v.duration || 0, v.currentTime + 10)') }
 ]
 
 let options
@@ -55,7 +57,8 @@ try {
     console.error(`touchveil-youtube: ${err.message}`)
     process.exit(2)
 }
-const place = layout(options.width, options.height)
+const BAR = barWidth(options.height)
+const page = { left: BAR, width: options.width - BAR, height: options.height }
 
 const dataDir = path.join(electron.app.getPath('appData'), 'touchveil-youtube')
 fs.mkdirSync(dataDir, { recursive: true })
@@ -99,8 +102,8 @@ class TouchWindow extends electron.BrowserWindow {
     constructor(opts) {
         super({
             ...opts,
-            width: options.width,
-            height: options.height,
+            width: page.width,
+            height: page.height,
             show: false,
             fullscreen: false,
             frame: false,
@@ -129,44 +132,62 @@ function connect(win) {
         electron.app.exit(1)
         return
     }
+    surface.submit() // an empty picture: Touchveil may ask for one before YouTube has loaded
     const contents = win.webContents
-    let videoButtons = null
-    const showButtons = (videoOpen) => {
-        if (videoOpen === videoButtons) return
-        BUTTONS.forEach(({ label, video }, i) => {
-            if (!place[i]) return
-            if (!video || videoOpen) surface.setButton(i + 1, label, ...place[i])
-            else if (videoButtons) surface.removeButton(i + 1)
-        })
-        videoButtons = videoOpen
+    const run = (script) => contents.executeJavaScript(script, true).catch(() => {})
+    const bar = openBar()
+    const style = (name, on, element = 'document.body') => {
+        bar.webContents.executeJavaScript(`${element}.classList.toggle('${name}', ${on})`).catch(() => {})
     }
-    showButtons(false)
+    let videoOpen = false
+    let keyboard = null
+    const closeKeyboard = () => {
+        if (keyboard && !keyboard.isDestroyed()) keyboard.destroy()
+        keyboard = null
+    }
+    const tap = (button) => {
+        if (!button || (button.video && !videoOpen)) return
+        closeKeyboard()
+        run(button.script)
+        if (button.keyboard) keyboard = openKeyboard((text) => run(search(text)))
+    }
     contents.on('dom-ready', () => contents.insertCSS(WIDE_CSS).catch(() => {}))
     // YouTube's TV interface is one page; an open video is .../tv#/watch?v=...
-    const navigated = () => showButtons(new URL(contents.getURL()).hash.startsWith('#/watch'))
+    const navigated = () => {
+        videoOpen = new URL(contents.getURL()).hash.startsWith('#/watch')
+        style('video', videoOpen)
+        if (videoOpen) closeKeyboard()
+    }
     contents.on('did-navigate', navigated)
     contents.on('did-navigate-in-page', navigated)
+    contents.on('media-started-playing', () => style('playing', true))
+    contents.on('media-paused', () => style('playing', false))
 
     contents.setFrameRate(HIDDEN_FPS)
     let frames = 0
-    contents.on('paint', (event, dirty, image) => {
+    const draw = (left) => (event, dirty, image) => {
         const { width, height } = image.getSize()
-        surface.drawBgra(image.toBitmap(), width, height, 0, 0, dirty)
+        surface.drawBgra(image.toBitmap(), width, height, left, 0, dirty)
         surface.submit()
-        frames++
-    })
+    }
+    bar.webContents.on('paint', draw(0))
+    contents.on('paint', draw(page.left))
+    contents.on('paint', () => frames++)
     if (process.env.TOUCHVEIL_YOUTUBE_STATS) {
         setInterval(() => { console.log(`frames ${frames}`); frames = 0 }, 1000)
     }
 
-    const touches = new Touches(options, (type, touchPoints) => {
+    const touches = new Touches({ ...page, whole: options.width }, (type, touchPoints) => {
         const dbg = contents.debugger
         if (!dbg.isAttached()) dbg.attach('1.3') // VacuumTube attaches it too
         dbg.sendCommand('Input.dispatchTouchEvent', { type, touchPoints }).catch((err) => {
             console.error(`touchveil-youtube: touch: ${err.message}`)
         })
     })
-    const run = (script) => contents.executeJavaScript(script, true).catch(() => {})
+    const fingers = new Bar({ bar: BAR, picture: options.width }, {
+        press: (row, down) => style('pressed', down, `document.querySelectorAll('div')[${row}]`),
+        tap: (row) => tap(BUTTONS[row])
+    })
     const timer = setInterval(() => {
         for (const ev of surface.pollEvents()) {
             if (ev.kind === 'shown') {
@@ -176,12 +197,47 @@ function connect(win) {
             } else if (ev.kind === 'hidden') {
                 contents.setFrameRate(HIDDEN_FPS)
                 run(PAUSE_ON_LEAVE)
+                closeKeyboard()
             } else if (ev.kind === 'button-up') {
-                run(BUTTONS[ev.id - 1].script)
-            } else {
+                tap(BUTTONS[ev.id - 1]) // `send` in Touchveil's config
+            } else if (!fingers.handle(ev)) {
                 touches.handle(ev)
             }
         }
     }, 8)
-    win.on('closed', () => clearInterval(timer))
+    win.on('closed', () => {
+        clearInterval(timer)
+        closeKeyboard()
+        bar.destroy() // the last window ends the program
+    })
+}
+
+function openBar() {
+    const bar = new electron.BrowserWindow({
+        width: BAR,
+        height: options.height,
+        show: false,
+        frame: false,
+        webPreferences: { offscreen: true, backgroundThrottling: false }
+    })
+    bar.loadFile(path.join(__dirname, 'bar.html'))
+    return bar
+}
+
+// A small normal window on the desktop: only there can the real keyboard type.
+function openKeyboard(onSearch) {
+    const win = new electron.BrowserWindow({
+        width: 560,
+        height: 80,
+        useContentSize: true,
+        resizable: false, // so that tiling compositors let it float
+        center: true,
+        autoHideMenuBar: true,
+        title: 'Search YouTube',
+        webPreferences: { preload: path.join(__dirname, 'search-preload.js') }
+    })
+    win.webContents.ipc.on('search', (event, text) => { onSearch(String(text)); win.destroy() })
+    win.webContents.ipc.on('close', () => win.destroy())
+    win.loadFile(path.join(__dirname, 'search.html'))
+    return win
 }
