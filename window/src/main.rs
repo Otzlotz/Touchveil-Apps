@@ -122,6 +122,8 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
                 state.touch(event);
             }
         }
+        state.release_held();
+        state.end_hover();
         buttons.type_from_desk(&mut state);
         buttons.update(&surface, &mut state)?;
 

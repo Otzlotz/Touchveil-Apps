@@ -4,6 +4,9 @@ user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 // Everything a finger has to hit a little larger.
 user_pref("layout.css.devPixelsPerPx", "1.2");
 user_pref("dom.w3c_touch_events.enabled", 1);
+// Only fingers (coarse, no hover), whatever touchveil-window does with the mouse pointer.
+user_pref("ui.primaryPointerCapabilities", 1);
+user_pref("ui.allPointerCapabilities", 1);
 // There are no tabs to switch between: links open in the same view.
 user_pref("browser.link.open_newwindow", 1);
 user_pref("browser.link.open_newwindow.override.external", 1);
