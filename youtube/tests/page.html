@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Test page</title>
+<style>
+    body { margin: 0; background: linear-gradient(90deg, #204080, #c04020); color: #fff; font: 40px sans-serif }
+    #list { position: absolute; left: 0; top: 0; width: 600px; height: 100vh; overflow-y: scroll }
+    #list div { height: 200px; border-bottom: 4px solid #fff }
+    #tap { position: absolute; left: 700px; top: 100px; width: 300px; height: 200px }
+    video { position: absolute; right: 0; top: 0; height: 100vh }
+</style>
+<div id="list"></div>
+<button id="tap">Tap</button>
+<video src="video.webm" loop muted></video>
+<script>
+    // Every event goes to the test's web server, whose log the test reads.
+    const log = (text) => fetch(`/log/${text}`).catch(() => {})
+    for (let i = 0; i < 20; i++) document.querySelector('#list').append(Object.assign(document.createElement('div'), { textContent: `Row ${i}` }))
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+        addEventListener(type, (e) => {
+            const t = e.changedTouches[0]
+            log(`${type}/${e.touches.length}/${Math.round(t.clientX)}/${Math.round(t.clientY)}`)
+        })
+    }
+    document.querySelector('#tap').onclick = () => log('click')
+    document.querySelector('#list').addEventListener('scrollend', (e) => log(`scrolled/${e.target.scrollTop > 100}`))
+    document.addEventListener('keydown', (e) => log(`key/${e.keyCode}`))
+    const video = document.querySelector('video')
+    video.onplay = () => log('play')
+    video.onpause = () => log('pause')
+    video.onseeked = () => log(`seeked/${Math.round(video.currentTime)}`)
+    log(`ready/${innerWidth}/${innerHeight}/${document.visibilityState}`)
+</script>

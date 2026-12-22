@@ -1,0 +1,8 @@
+{
+  "name": "touchveil-youtube",
+  "productName": "Touchveil YouTube",
+  "version": "0.1.0",
+  "description": "YouTube's TV interface (VacuumTube) as a Touchveil touch app",
+  "main": "main.js",
+  "private": true
+}

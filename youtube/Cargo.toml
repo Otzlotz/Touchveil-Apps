@@ -1,0 +1,25 @@
+[package]
+name = "touchveil-electron"
+description = "Touchveil SDK for Electron: show an offscreen window on the touchscreen and get its touches"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"  # as the Touchveil SDK
+publish = false
+
+[lib]
+# A Node-API addon: install.sh copies it to app/touchveil.node.
+name = "touchveil_electron"
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = "3"
+napi-derive = "3"
+touchveil-sdk = { git = "https://github.com/Otzlotz/touchveil-ai", branch = "main" }
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
