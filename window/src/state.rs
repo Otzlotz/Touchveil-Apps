@@ -13,6 +13,7 @@ use smithay::backend::renderer::ImportDma;
 use smithay::desktop::{
     find_popup_root_surface, PopupKind, PopupManager, Window, WindowSurfaceType,
 };
+use smithay::input::pointer::{MotionEvent as PointerMotion, PointerHandle};
 use smithay::input::touch::{DownEvent, MotionEvent, TouchHandle, UpEvent};
 use smithay::input::{
     keyboard::{FilterResult, KeyboardHandle, Keysym, Layout},
@@ -53,6 +54,44 @@ use touchveil::Event;
 const CAPS_LOCK: u32 = 58;
 const NUM_LOCK: u32 = 69;
 
+/// Touchveil's gestures start this close to an edge of the screen (its `strip_width` and a
+/// bit). A finger there may be taken back, so the program hears of it later.
+const EDGE: f32 = 0.05;
+/// A finger that rests at the edge, that moves along it or this far away from it is the
+/// program's after all.
+const RESTS: Duration = Duration::from_millis(200);
+const ALONG: f32 = 0.02;
+const AWAY: f32 = 0.2;
+
+/// How long after the last touch the mouse pointer leaves the program.
+const HOVER: Duration = Duration::from_secs(3);
+
+/// A finger at the edge that the program does not know of yet.
+struct Held {
+    id: u32,
+    start: (f32, f32),
+    now: (f32, f32),
+    since: Instant,
+}
+
+impl Held {
+    fn is_gesture(&self) -> bool {
+        let (dx, dy) = (
+            (self.now.0 - self.start.0).abs(),
+            (self.now.1 - self.start.1).abs(),
+        );
+        let near = |v: f32| v.min(1.0 - v) < EDGE;
+        // Away from the edge and along it; in a corner, both are away.
+        let (away, along) = match (near(self.start.0), near(self.start.1)) {
+            (true, true) => (dx.max(dy), 0.0),
+            (true, false) => (dx, dy),
+            _ => (dy, dx),
+        };
+        let rests = dx.max(dy) < ALONG / 2.0 && self.since.elapsed() > RESTS;
+        !rests && away < AWAY && (along < ALONG || along < away)
+    }
+}
+
 pub struct State {
     compositor: CompositorState,
     xdg_shell: XdgShellState,
@@ -62,6 +101,7 @@ pub struct State {
     data_device: DataDeviceState,
     popups: PopupManager,
     touch: TouchHandle<Self>,
+    pointer: PointerHandle<Self>,
     keyboard: KeyboardHandle<Self>,
     output: Output,
     size: Size<i32, Logical>,
@@ -69,6 +109,9 @@ pub struct State {
     pub text_input: TextInput,
     /// Fingers below this height (0 to 1) are not the program's: the keyboard is there.
     pub covered: Option<f32>,
+    held: Vec<Held>,
+    /// When the last finger lifted and where, until the mouse pointer has left.
+    lifted: Option<(Instant, Point<f64, Logical>)>,
     /// The program's fingers and where they were last.
     fingers: Vec<(u32, Point<f64, Logical>)>,
     /// A window asked for the whole screen (a video in a browser).
@@ -122,6 +165,7 @@ impl State {
         let mut seat: Seat<Self> = seats.new_wl_seat(dh, "touchveil");
         let keyboard = seat.add_keyboard(Default::default(), 400, 30)?;
         let touch = seat.add_touch();
+        let pointer = seat.add_pointer();
         Ok(Self {
             compositor: CompositorState::new::<Self>(dh),
             xdg_shell: XdgShellState::new::<Self>(dh),
@@ -131,12 +175,15 @@ impl State {
             data_device: DataDeviceState::new::<Self>(dh),
             popups: PopupManager::default(),
             touch,
+            pointer,
             keyboard,
             output,
             size: (w, h).into(),
             start: Instant::now(),
             text_input: TextInput::default(),
             covered: None,
+            held: Vec::new(),
+            lifted: None,
             fingers: Vec::new(),
             fullscreen: false,
             windows: Vec::new(),
@@ -168,7 +215,97 @@ impl State {
         })
     }
 
+    /// A finger's event from Touchveil. Fingers at the edge wait until it is clear that
+    /// they are no gesture of Touchveil's.
     pub fn touch(&mut self, event: Event) {
+        match event {
+            Event::Down { id, x, y } if [x, y].iter().any(|v| v.min(1.0 - v) < EDGE) => {
+                self.held.push(Held {
+                    id,
+                    start: (x, y),
+                    now: (x, y),
+                    since: Instant::now(),
+                });
+            }
+            Event::Move { id, x, y } if self.held.iter().any(|h| h.id == id) => {
+                for held in self.held.iter_mut().filter(|h| h.id == id) {
+                    held.now = (x, y);
+                }
+                self.release_held();
+            }
+            Event::Up { id } => {
+                self.release(|h| h.id == id);
+                self.deliver(event);
+            }
+            Event::Cancel { id } => {
+                self.held.retain(|h| h.id != id);
+                self.take_back(id);
+            }
+            _ => self.deliver(event),
+        }
+    }
+
+    /// Hands on the fingers that are no gesture.
+    pub fn release_held(&mut self) {
+        self.release(|h| !h.is_gesture());
+    }
+
+    fn release(&mut self, which: impl Fn(&Held) -> bool) {
+        let (go, stay) = std::mem::take(&mut self.held).into_iter().partition(which);
+        self.held = stay;
+        for Held { id, start, now, .. } in go {
+            let (x, y) = start;
+            self.deliver(Event::Down { id, x, y });
+            if now != start {
+                let (x, y) = now;
+                self.deliver(Event::Move { id, x, y });
+            }
+        }
+    }
+
+    /// Touchveil took a finger back. Pages often forget about `touchcancel` (YouTube's
+    /// player then shows its controls forever), so the finger lifts instead, after a
+    /// movement that keeps it from being a tap.
+    fn take_back(&mut self, id: u32) {
+        let Some((_, at)) = self.fingers.iter().find(|f| f.0 == id).copied() else {
+            return;
+        };
+        let (x, y) = (
+            (at.x / self.size.w as f64) as f32,
+            (at.y / self.size.h as f64) as f32,
+        );
+        let inward = |v: f32| if v < 0.5 { v + 0.05 } else { v - 0.05 };
+        self.deliver(Event::Move {
+            id,
+            x: inward(x),
+            y: inward(y),
+        });
+        self.deliver(Event::Up { id });
+    }
+
+    /// A browser leaves the mouse pointer where the last tap was, and what is under it
+    /// stays highlighted or open. This takes it away a while later.
+    pub fn end_hover(&mut self) {
+        let Some((_, location)) = self
+            .lifted
+            .filter(|(at, _)| self.fingers.is_empty() && at.elapsed() > HOVER)
+        else {
+            return;
+        };
+        self.lifted = None;
+        let pointer = self.pointer.clone();
+        for focus in [self.under(location), None] {
+            let event = PointerMotion {
+                location,
+                serial: SERIAL_COUNTER.next_serial(),
+                time: self.time(),
+            };
+            pointer.motion(self, focus, &event);
+            pointer.frame(self);
+        }
+    }
+
+    fn deliver(&mut self, event: Event) {
         let touch = self.touch.clone();
         let time = self.time();
         let at = |s: &Self, x: f32, y: f32| {
@@ -211,8 +348,11 @@ impl State {
                     },
                 );
             }
-            Event::Up { id } if self.fingers.iter().any(|f| f.0 == id) => {
-                self.fingers.retain(|f| f.0 != id);
+            Event::Up { id } => {
+                let Some(i) = self.fingers.iter().position(|f| f.0 == id) else {
+                    return;
+                };
+                self.lifted = Some((Instant::now(), self.fingers.remove(i).1));
                 let serial = SERIAL_COUNTER.next_serial();
                 touch.up(
                     self,
@@ -222,22 +362,6 @@ impl State {
                         time,
                     },
                 );
-            }
-            // Wayland only cancels all fingers at once.
-            Event::Cancel { id } if self.fingers.iter().any(|f| f.0 == id) => {
-                // Smithay 0.7 only cancels fingers with an event since the last `frame`.
-                for (id, location) in std::mem::take(&mut self.fingers) {
-                    touch.motion(
-                        self,
-                        None,
-                        &MotionEvent {
-                            slot: Some(id).into(),
-                            location,
-                            time,
-                        },
-                    );
-                }
-                return touch.cancel(self);
             }
             _ => return,
         }
@@ -527,3 +651,30 @@ smithay::delegate_seat!(State);
 smithay::delegate_data_device!(State);
 smithay::delegate_output!(State);
 smithay::delegate_viewporter!(State);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fingers_at_the_edge() {
+        let held = |start, now| Held {
+            id: 0,
+            start,
+            now,
+            since: Instant::now(),
+        };
+        // Up from the bottom, but not along it, nor far across the screen.
+        assert!(held((0.5, 0.98), (0.5, 0.98)).is_gesture());
+        assert!(held((0.5, 0.98), (0.52, 0.85)).is_gesture());
+        assert!(!held((0.5, 0.98), (0.55, 0.97)).is_gesture());
+        assert!(!held((0.5, 0.98), (0.5, 0.7)).is_gesture());
+        // From the right, and a list scrolled at the right edge.
+        assert!(held((0.98, 0.5), (0.9, 0.51)).is_gesture());
+        assert!(!held((0.98, 0.5), (0.98, 0.4)).is_gesture());
+        // A finger that rests.
+        let mut rests = held((0.5, 0.98), (0.5, 0.98));
+        rests.since -= RESTS * 2;
+        assert!(!rests.is_gesture());
+    }
+}
