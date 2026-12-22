@@ -6,6 +6,7 @@ user_pref("layout.css.devPixelsPerPx", "1.2");
 user_pref("dom.w3c_touch_events.enabled", 1);
 // There are no tabs to switch between: links open in the same view.
 user_pref("browser.link.open_newwindow", 1);
+user_pref("browser.link.open_newwindow.override.external", 1);
 user_pref("browser.link.open_newwindow.restriction", 0);
 user_pref("browser.startup.page", 1);
 user_pref("browser.sessionstore.resume_from_crash", false);

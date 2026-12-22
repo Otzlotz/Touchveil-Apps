@@ -9,11 +9,23 @@ set -eu
 cd "$(dirname "$0")"
 PREFIX=${PREFIX:-$HOME/.local}
 SHARE=$PREFIX/share/touchveil-firefox
+DESKTOP=$PREFIX/share/applications/touchveil-firefox.desktop
 if [ "${1:-}" = --uninstall ]; then
-    rm -f "$PREFIX/bin/touchveil-window" "$PREFIX/bin/touchveil-firefox" "$SHARE/user.js" "$SHARE/userChrome.css" "$SHARE/userContent.css"
+    rm -f "$PREFIX/bin/touchveil-window" "$PREFIX/bin/touchveil-firefox" "$SHARE/user.js" "$SHARE/userChrome.css" "$SHARE/userContent.css" "$DESKTOP"
     exit
 fi
 cargo build --release --locked
 install -Dm755 target/release/touchveil-window firefox/touchveil-firefox -t "$PREFIX/bin"
 install -Dm644 firefox/user.js firefox/userChrome.css firefox/userContent.css -t "$SHARE"
+mkdir -p "$(dirname "$DESKTOP")"
+cat >"$DESKTOP" <<EOF
+[Desktop Entry]
+Type=Application
+Name=YouTube (Touchveil)
+Comment=YouTube on the touchscreen
+Exec=$PREFIX/bin/touchveil-firefox %u
+Icon=youtube
+Terminal=false
+Categories=AudioVideo;Video;
+EOF
 echo "Installed. First: touchveil-firefox --setup, then: touchveil-firefox"

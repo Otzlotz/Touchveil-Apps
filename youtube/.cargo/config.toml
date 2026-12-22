@@ -1,3 +1,0 @@
-[net]
-# The Touchveil SDK is in a private repository: fetch it with git and its credentials.
-git-fetch-with-cli = true
