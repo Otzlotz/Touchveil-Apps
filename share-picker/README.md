@@ -5,8 +5,9 @@ xdg-desktop-portal-hyprland asks what to share. With this program the question c
 on the touchscreen, as a Touchveil app: monitors and windows with a small live picture,
 tap one to share it, or *Don't share*.
 
-It works with Touchveil as it is. Without Touchveil the portal's normal dialog appears as
-before.
+It needs a Touchveil with touch apps (`[streams] always_show` in its
+`config.example.toml`); update an older one first. With an older one the normal dialog
+appears after 20 seconds, and without Touchveil right away.
 
 ## Install
 
