@@ -1,0 +1,37 @@
+/* YouTube on a wide, low screen: a slim bar on top, and rows as wide as the screen.
+   Everything is !important, or the page's own rules would win. */
+@-moz-document domain("youtube.com") {
+  :root:not(:fullscreen, :has(:fullscreen)) { --ytd-toolbar-height: 40px !important }
+  ytd-masthead :is(#container, #background, #start, #logo).ytd-masthead,
+  ytd-masthead ytd-topbar-logo-renderer :is(#logo, div, yt-icon) { height: 40px !important }
+  :root:not(:fullscreen, :has(:fullscreen)) ytd-app #page-manager.ytd-app { margin-top: 40px !important }
+  ytd-masthead #center { height: 32px !important }
+  ytd-masthead yt-searchbox,
+  ytd-masthead .ytSearchboxComponentInputBox,
+  ytd-masthead .ytSearchboxComponentSearchButton { height: 32px !important }
+  ytd-feed-filter-chip-bar-renderer { --ytd-rich-grid-chips-bar-top: 40px !important }
+
+  /* Search results: as many beside each other as fit. */
+  ytd-search ytd-two-column-search-results-renderer,
+  ytd-search #primary.ytd-two-column-search-results-renderer { max-width: none !important; width: 100% !important }
+  ytd-search ytd-item-section-renderer > #contents {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)) !important;
+    column-gap: 24px !important;
+    grid-auto-flow: dense !important;
+  }
+  ytd-search ytd-item-section-renderer > #contents > :not(ytd-video-renderer, ytd-channel-renderer, ytd-playlist-renderer, yt-lockup-view-model) { grid-column: 1 / -1 !important }
+  ytd-search ytd-item-section-renderer > #contents > * { margin-top: 16px !important }
+  ytd-search ytd-video-renderer ytd-thumbnail.ytd-video-renderer { max-width: 260px !important; min-width: 200px !important }
+
+  /* A video's page: what comes next fills the rest of the width. */
+  ytd-watch-flexy:not([fullscreen]) #columns { max-width: none !important; padding: 16px 24px 0 !important; box-sizing: border-box !important }
+  ytd-watch-flexy:not([fullscreen]) #primary.ytd-watch-flexy { flex: 0 1 auto !important; margin: 0 !important; padding: 0 24px 0 0 !important }
+  ytd-watch-flexy:not([fullscreen]) #secondary.ytd-watch-flexy { flex: 1 !important; max-width: none !important; width: auto !important; padding: 0 !important }
+  ytd-watch-flexy:not([fullscreen]) #secondary ytd-item-section-renderer > #contents {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)) !important;
+    column-gap: 16px !important;
+  }
+  ytd-watch-flexy:not([fullscreen]) #secondary ytd-item-section-renderer > #contents > :not(yt-lockup-view-model, ytd-compact-video-renderer) { grid-column: 1 / -1 !important }
+}

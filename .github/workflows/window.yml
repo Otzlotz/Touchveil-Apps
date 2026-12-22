@@ -1,0 +1,25 @@
+# It needs the private Touchveil SDK, so it is not built here.
+name: window
+
+on:
+  push:
+    branches: [main]
+    paths: ["window/**", ".github/workflows/window.yml"]
+  pull_request:
+    paths: ["window/**", ".github/workflows/window.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: window
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck install.sh firefox/touchveil-firefox
+      - name: Formatting
+        run: rustfmt --check --edition 2021 src/main.rs
