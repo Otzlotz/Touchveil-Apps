@@ -28,6 +28,9 @@ const pressKey = (code) => `for (const type of ['keydown', 'keyup']) {
     const e = new Event(type); e.keyCode = ${code}; document.dispatchEvent(e)
 }`
 const withVideo = (action) => `{ const v = document.querySelector('video'); if (v) { ${action} } }`
+// Leaving the view pauses, coming back plays on, but only what leaving had paused.
+const PAUSE_ON_LEAVE = withVideo('if (!v.paused) { v.pause(); window.touchveilPaused = v }')
+const PLAY_ON_RETURN = withVideo('if (window.touchveilPaused === v) v.play(); window.touchveilPaused = null')
 // YouTube's own way to open a page, found as VacuumTube does (resolveCommandModifiers.js).
 const open = (command) => `Object.values(window._yttv || {}).find((v) => v?.instance?.resolveCommand)
     ?.instance.resolveCommand(${JSON.stringify(command)})`
@@ -163,15 +166,18 @@ function connect(win) {
             console.error(`touchveil-youtube: touch: ${err.message}`)
         })
     })
+    const run = (script) => contents.executeJavaScript(script, true).catch(() => {})
     const timer = setInterval(() => {
         for (const ev of surface.pollEvents()) {
             if (ev.kind === 'shown') {
                 contents.setFrameRate(options.fps)
                 contents.invalidate()
+                run(PLAY_ON_RETURN)
             } else if (ev.kind === 'hidden') {
                 contents.setFrameRate(HIDDEN_FPS)
+                run(PAUSE_ON_LEAVE)
             } else if (ev.kind === 'button-up') {
-                contents.executeJavaScript(BUTTONS[ev.id - 1].script, true).catch(() => {})
+                run(BUTTONS[ev.id - 1].script)
             } else {
                 touches.handle(ev)
             }

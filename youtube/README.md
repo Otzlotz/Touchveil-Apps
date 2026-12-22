@@ -5,7 +5,9 @@ YouTube's TV interface, as a Touchveil touch app: home, search, subscriptions, p
 and sign-in come from YouTube itself. Tap tiles, drag lists. Touchveil draws buttons over
 the picture on the right: *Back*, and while a video is open also *Play / Pause*, *- 10 s*
 and *+ 10 s*. A screen wider than 16:9 then has *Home*, *Search*, *Subscriptions* and
-*Library* on the left, because YouTube's own menu is missing in a video. Touchveil's panel gesture leaves the app, the sound goes on.
+*Library* on the left, because YouTube's own menu is missing in a video. Touchveil's
+panel gesture leaves the app. That pauses the video; it plays on when you open the app
+again from "Touch apps", unless you had paused it yourself.
 
 Your own buttons can go over it too (`[[streams.overlay]]` in Touchveil's config); there
 `send = 1` to `8` presses *+ 10 s*, *- 10 s*, *Play / Pause*, *Back*, *Home*, *Search*,

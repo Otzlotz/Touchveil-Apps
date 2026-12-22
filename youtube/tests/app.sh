@@ -11,7 +11,8 @@
 #   2. a tap clicks, two fingers arrive as two, a drag scrolls,
 #   3. the buttons play, pause, seek, go back and open the subscriptions, never reach the page as touches,
 #      and those for videos are only there while a video is open,
-#   4. the panel gesture cancels the fingers,
+#   4. the panel gesture cancels the fingers and pauses the video, opening the app again
+#      plays on, but not a video that was paused by hand,
 #   5. the playing video arrives at a usable frame rate (printed).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -193,10 +194,38 @@ expect_more=$((touches + 1))
 [ "$(grep -c /log/touchstart "$WORK/web.log")" = "$expect_more" ] || fail "the video buttons stayed after the video"
 echo "ok: the buttons play, seek, pause, go back and open the subscriptions; those for videos only show with one"
 
-send "down 4 0.995 0.4" "down 5 0.995 0.6"
-for x in 0.97 0.94 0.91 0.88 0.85; do send "move 4 $x 0.4" "move 5 $x 0.6"; done
-send "up 4" "up 5"
-expect web "/log/touchcancel/"
+# Leaves the app with the panel gesture.
+leave() {
+    send "down 4 0.995 0.4" "down 5 0.995 0.6"
+    for x in 0.97 0.94 0.91 0.88 0.85; do send "move 4 $x 0.4" "move 5 $x 0.6"; done
+    send "up 4" "up 5"
+    sleep 1
+}
+# Opens it again: the panel's widget, then the only app in the list.
+come_back() {
+    tap 0.77 0.55
+    sleep 1
+    shot "$1"
+    tap 0.25 0.4
+    sleep 1.5
+}
+count() { grep -c "GET /log/$1 " "$WORK/web.log" || true; }
+
+tap 0.33 0.28
+sleep 0.5
+tap $BX $PLAY
+sleep 0.5
+plays=$(count play) pauses=$(count pause)
+leave
 shot 4-panel
-echo "ok: the panel gesture takes the fingers back"
+expect web "/log/touchcancel/"
+[ "$(count pause)" = $((pauses + 1)) ] || fail "leaving did not pause the video"
+come_back 5-list
+shot 6-back
+[ "$(count play)" = $((plays + 1)) ] || fail "the video did not play on"
+tap $BX $PLAY
+leave
+come_back 7-list
+[ "$(count play)" = $((plays + 1)) ] || fail "a video paused by hand played on"
+echo "ok: the panel gesture takes the fingers back and pauses, coming back plays on"
 echo "ok: the video arrived with $fps frames a second (2560x720, no GPU)"
