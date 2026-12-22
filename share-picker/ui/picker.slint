@@ -1,0 +1,144 @@
+export struct Tile {
+    title: string,
+    sub: string,
+    monitor: bool,
+    has-image: bool,
+    image: image,
+}
+
+component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked <=> touch.clicked;
+    width: 220px;
+    border-radius: 14px;
+    background: touch.pressed ? #3a4150 : on ? #26466b : #262a34;
+    border-width: on ? 2px : 1px;
+    border-color: on ? #4c9dff : #ffffff14;
+    Text {
+        text: root.text;
+        font-size: 20px;
+        color: #f2f4f8;
+    }
+    touch := TouchArea { }
+}
+
+export component Picker inherits Window {
+    in property <[Tile]> tiles;
+    in-out property <bool> remember;
+    callback picked(int);
+    callback deny();
+    callback dialog();
+
+    background: #171a21;
+
+    property <length> pad: 20px;
+    property <length> header: 66px;
+    // As many columns as two whole rows of 16:9 tiles need.
+    property <length> row-h: (area.height - pad) / 2;
+    property <int> columns: max(2, ceil((area.width + pad) / (row-h * 16 / 9 + pad)));
+    property <length> tile-w: (area.width - (columns - 1) * pad) / columns;
+    property <length> tile-h: tile-w * 9 / 16;
+
+    VerticalLayout {
+        x: pad;
+        y: pad;
+        width: buttons.x - 2 * pad;
+        height: header;
+        alignment: center;
+        Text {
+            text: "Share your screen?";
+            font-size: 28px;
+            font-weight: 700;
+            color: #f2f4f8;
+            overflow: elide;
+        }
+        Text {
+            text: root.remember ? "It may share the same again without asking." : "Tap what the program may see.";
+            font-size: 16px;
+            color: #9aa3b2;
+            overflow: elide;
+        }
+    }
+
+    buttons := HorizontalLayout {
+        x: root.width - self.width - pad;
+        y: pad;
+        width: self.preferred-width;
+        height: header;
+        spacing: pad;
+        Button {
+            text: root.remember ? "✓ Remember" : "Remember";
+            on: root.remember;
+            clicked => { root.remember = !root.remember; }
+        }
+        Button {
+            text: "Normal dialog";
+            clicked => { root.dialog(); }
+        }
+        Button {
+            text: "Don't share";
+            clicked => { root.deny(); }
+        }
+    }
+
+    area := Flickable {
+        x: pad;
+        y: 2 * pad + header;
+        width: root.width - 2 * pad;
+        height: root.height - self.y - pad;
+        content-width: self.width;
+        content-height: max(self.height, ceil(tiles.length / columns) * (tile-h + pad) - pad);
+
+        for t[i] in root.tiles : Rectangle {
+            x: mod(i, columns) * (tile-w + pad);
+            y: floor(i / columns) * (tile-h + pad);
+            width: tile-w;
+            height: tile-h;
+            border-radius: 14px;
+            background: #262a34;
+            clip: true;
+            if t.has-image : Image {
+                width: 100%;
+                height: 100%;
+                source: t.image;
+                image-fit: contain;
+            }
+            Rectangle {
+                y: parent.height - self.height;
+                height: 44px;
+                background: #101319d0;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 10px;
+                    Text {
+                        text: t.title;
+                        font-size: 19px;
+                        font-weight: 700;
+                        color: white;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: t.sub;
+                        font-size: 15px;
+                        color: #ffffffb0;
+                        vertical-alignment: center;
+                        horizontal-stretch: 0;
+                    }
+                }
+            }
+            Rectangle {
+                border-radius: 14px;
+                border-width: t.monitor ? 3px : 1px;
+                border-color: t.monitor ? #4c9dff : #ffffff14;
+                background: tap.pressed ? #ffffff30 : transparent;
+            }
+            tap := TouchArea {
+                clicked => { root.picked(i); }
+            }
+        }
+    }
+}
