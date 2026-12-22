@@ -2,9 +2,12 @@
 
 [VacuumTube](https://github.com/shy1132/VacuumTube) (MIT), a desktop program around
 YouTube's TV interface, as a Touchveil touch app: home, search, subscriptions, playlists
-and sign-in come from YouTube itself. Tap tiles, drag lists; on the left are *Back*,
-*Play / Pause*, *- 10 s* and *+ 10 s*. Touchveil's panel gesture leaves the app, the
-sound goes on.
+and sign-in come from YouTube itself. Tap tiles, drag lists. Touchveil draws buttons over
+the picture on the right: *Back*, and while a video is open also *Play / Pause*, *- 10 s*
+and *+ 10 s*. Touchveil's panel gesture leaves the app, the sound goes on.
+
+Your own buttons can go over it too (`[[streams.overlay]]` in Touchveil's config); there
+`send = 1` to `4` presses *+ 10 s*, *- 10 s*, *Play / Pause* and *Back*.
 
 ## Install
 

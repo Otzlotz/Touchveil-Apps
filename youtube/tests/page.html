@@ -6,7 +6,7 @@
     #list { position: absolute; left: 0; top: 0; width: 600px; height: 100vh; overflow-y: scroll }
     #list div { height: 200px; border-bottom: 4px solid #fff }
     #tap { position: absolute; left: 700px; top: 100px; width: 300px; height: 200px }
-    video { position: absolute; right: 0; top: 0; height: 100vh }
+    video { position: absolute; left: 640px; top: 0; z-index: -1; height: 100vh }
 </style>
 <div id="list"></div>
 <button id="tap">Tap</button>
@@ -21,9 +21,9 @@
             log(`${type}/${e.touches.length}/${Math.round(t.clientX)}/${Math.round(t.clientY)}`)
         })
     }
-    document.querySelector('#tap').onclick = () => log('click')
+    document.querySelector('#tap').onclick = () => { log('click'); location.hash = '/watch?v=test' }
     document.querySelector('#list').addEventListener('scrollend', (e) => log(`scrolled/${e.target.scrollTop > 100}`))
-    document.addEventListener('keydown', (e) => log(`key/${e.keyCode}`))
+    document.addEventListener('keydown', (e) => { log(`key/${e.keyCode}`); if (e.keyCode === 32769) location.hash = '' })
     const video = document.querySelector('video')
     video.onplay = () => log('play')
     video.onpause = () => log('pause')

@@ -71,12 +71,6 @@ impl Surface {
         })
     }
 
-    /// Fills a rectangle with one color.
-    #[napi]
-    pub fn fill(&mut self, rect: Dirty, r: u8, g: u8, b: u8) {
-        self.picture.fill(rect.into(), [r, g, b]);
-    }
-
     /// Copies the `dirty` part of a `width` × `height` BGRA bitmap into the picture; the
     /// bitmap's top left corner lies at `left`, `top`. What does not fit is cut off.
     #[napi]
@@ -109,6 +103,12 @@ impl Surface {
         self.surface
             .set_button(id, &Button::new(&label, rect))
             .map_err(js_error)
+    }
+
+    /// Takes button `id` away.
+    #[napi]
+    pub fn remove_button(&self, id: u32) -> Result<()> {
+        self.surface.remove_button(id).map_err(js_error)
     }
 
     /// Everything that happened since the last call.

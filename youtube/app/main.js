@@ -19,7 +19,6 @@ const VACUUMTUBE = process.env.TOUCHVEIL_YOUTUBE_VACUUMTUBE || path.join(__dirna
 const TEST_PAGE = process.env.TOUCHVEIL_YOUTUBE_TEST_PAGE
 
 const HIDDEN_FPS = 2 // enough for the preview in Touchveil's list
-const BACKGROUND = [15, 15, 15]
 const BACK_KEY = 32769 // gamepad B, "back" in YouTube's TV interface
 
 // Run in the page. Playback goes through the video element, so it also works while
@@ -28,11 +27,12 @@ const pressKey = (code) => `for (const type of ['keydown', 'keyup']) {
     const e = new Event(type); e.keyCode = ${code}; document.dispatchEvent(e)
 }`
 const withVideo = (action) => `{ const v = document.querySelector('video'); if (v) { ${action} } }`
+// From top to bottom; `video`: only there while a video is open.
 const BUTTONS = [
-    { label: 'Back', script: pressKey(BACK_KEY) },
-    { label: 'Play / Pause', script: withVideo('if (v.paused) v.play(); else v.pause()') },
-    { label: '- 10 s', script: withVideo('v.currentTime = Math.max(0, v.currentTime - 10)') },
-    { label: '+ 10 s', script: withVideo('v.currentTime = Math.min(v.duration || 0, v.currentTime + 10)') }
+    { label: '+ 10 s', video: true, script: withVideo('v.currentTime = Math.min(v.duration || 0, v.currentTime + 10)') },
+    { label: '- 10 s', video: true, script: withVideo('v.currentTime = Math.max(0, v.currentTime - 10)') },
+    { label: 'Play / Pause', video: true, script: withVideo('if (v.paused) v.play(); else v.pause()') },
+    { label: 'Back', script: pressKey(BACK_KEY) }
 ]
 
 let options
@@ -86,8 +86,8 @@ class TouchWindow extends electron.BrowserWindow {
     constructor(opts) {
         super({
             ...opts,
-            width: place.page.width,
-            height: place.page.height,
+            width: options.width,
+            height: options.height,
             show: false,
             fullscreen: false,
             frame: false,
@@ -116,16 +116,27 @@ function connect(win) {
         electron.app.exit(1)
         return
     }
-    const { page, bar, buttons } = place
-    surface.fill(bar, ...BACKGROUND)
-    BUTTONS.forEach(({ label }, i) => surface.setButton(i + 1, label, ...buttons[i]))
-
     const contents = win.webContents
+    let videoButtons = null
+    const showButtons = (videoOpen) => {
+        if (videoOpen === videoButtons) return
+        BUTTONS.forEach(({ label, video }, i) => {
+            if (!video || videoOpen) surface.setButton(i + 1, label, ...place[i])
+            else if (videoButtons) surface.removeButton(i + 1)
+        })
+        videoButtons = videoOpen
+    }
+    showButtons(false)
+    // YouTube's TV interface is one page; an open video is .../tv#/watch?v=...
+    const navigated = () => showButtons(new URL(contents.getURL()).hash.startsWith('#/watch'))
+    contents.on('did-navigate', navigated)
+    contents.on('did-navigate-in-page', navigated)
+
     contents.setFrameRate(HIDDEN_FPS)
     let frames = 0
     contents.on('paint', (event, dirty, image) => {
         const { width, height } = image.getSize()
-        surface.drawBgra(image.toBitmap(), width, height, page.x, page.y, dirty)
+        surface.drawBgra(image.toBitmap(), width, height, 0, 0, dirty)
         surface.submit()
         frames++
     })
@@ -133,7 +144,7 @@ function connect(win) {
         setInterval(() => { console.log(`frames ${frames}`); frames = 0 }, 1000)
     }
 
-    const touches = new Touches(page, options, (type, touchPoints) => {
+    const touches = new Touches(options, (type, touchPoints) => {
         const dbg = contents.debugger
         if (!dbg.isAttached()) dbg.attach('1.3') // VacuumTube attaches it too
         dbg.sendCommand('Input.dispatchTouchEvent', { type, touchPoints }).catch((err) => {

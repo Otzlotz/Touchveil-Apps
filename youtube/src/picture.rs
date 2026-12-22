@@ -33,17 +33,6 @@ impl Picture {
         self.width * 4
     }
 
-    pub fn fill(&mut self, r: Rect, [red, green, blue]: [u8; 3]) {
-        let (x0, x1) = span(r.x, r.w, self.width);
-        let (y0, y1) = span(r.y, r.h, self.height);
-        for y in y0..y1 {
-            let row = y * self.width * 4;
-            for px in self.pixels[row + x0 * 4..row + x1 * 4].chunks_exact_mut(4) {
-                px.copy_from_slice(&[red, green, blue, 255]);
-            }
-        }
-    }
-
     /// Copies `dirty` of a BGRA bitmap of `size` whose top left corner lies at `at`; cut
     /// off at the picture's edges.
     pub fn draw_bgra(
@@ -129,8 +118,7 @@ mod tests {
         p.draw_bgra(&[7u8; 4 * 9], (3, 3), (1, 1), ALL).unwrap();
         assert_eq!(at(&p, 1, 1), [7, 7, 7, 255]);
         p.draw_bgra(&[8u8; 4], (1, 1), (5, 5), ALL).unwrap();
-        p.fill(ALL, [1, 2, 3]);
-        assert_eq!(at(&p, 1, 1), [1, 2, 3, 255]);
+        assert_eq!(at(&p, 1, 1), [7, 7, 7, 255]);
         assert!(p.draw_bgra(&[0u8; 4], (2, 2), (0, 0), ALL).is_err());
     }
 }

@@ -2,9 +2,8 @@
 // each one lists every finger that is down).
 
 class Touches {
-    // `page`: where the page lies in the picture, in pixels; `picture`: its size.
-    constructor(page, picture, send) {
-        this.page = page
+    // `picture`: its width and height in pixels.
+    constructor(picture, send) {
         this.picture = picture
         this.send = send
         this.fingers = new Map()
@@ -14,11 +13,10 @@ class Touches {
         if (kind === 'down' || kind === 'move') {
             const point = {
                 id,
-                x: x * this.picture.width - this.page.x,
-                y: y * this.picture.height - this.page.y
+                x: x * this.picture.width,
+                y: y * this.picture.height
             }
-            // A finger that came down on the bar never reaches the page.
-            if (kind === 'down' ? point.x < 0 : !this.fingers.has(id)) return
+            if (kind === 'move' && !this.fingers.has(id)) return
             this.fingers.set(id, point)
             this.send(kind === 'down' ? 'touchStart' : 'touchMove', [...this.fingers.values()])
         } else if (kind === 'up' && this.fingers.delete(id)) {

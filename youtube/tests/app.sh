@@ -7,9 +7,10 @@
 #   tests/app.sh path/to/touchveil-overlay path/to/touchveil-youtube [screenshot dir]
 #
 # Needs sway, grim, pipewire, wireplumber, dbus-daemon, ffmpeg and python3. Checks that
-#   1. the app asks to be shown and Show shows the page beside the buttons,
+#   1. the app asks to be shown and Show shows the page,
 #   2. a tap clicks, two fingers arrive as two, a drag scrolls,
-#   3. the buttons go back, play, pause and seek, and never reach the page as touches,
+#   3. the buttons play, pause, seek and go back, never reach the page as touches,
+#      and those for videos are only there while a video is open,
 #   4. the panel gesture cancels the fingers,
 #   5. the playing video arrives at a usable frame rate (printed).
 set -euo pipefail
@@ -148,13 +149,19 @@ tap "${SHOW_X:-0.596}" "${SHOW_Y:-0.629}"
 sleep 1
 shot 2-page
 
-# The page starts at x = 216 of 2560 (options.js: 30 % of the height for the bar).
-tap 0.4 0.28
-expect web "/log/touchstart/1/808/202"
+# The buttons (options.js: a column on the right), from top to bottom.
+BX=0.915 PLUS=0.13 PLAY=0.63 BACK=0.87
+
+# No video open: where + 10 s will be, the finger reaches the page.
+tap $BX $PLUS
+expect web "/log/touchstart/1/2342/94"
+tap 0.33 0.28
+expect web "/log/touchstart/1/845/202"
 expect web "/log/click"
+sleep 0.5
 send "down 1 0.5 0.8" "down 2 0.6 0.8"
 send "up 1" "up 2"
-expect web "/log/touchstart/2/1320/576"
+expect web "/log/touchstart/2/1536/576"
 send "down 3 0.2 0.8"
 for y in 0.7 0.6 0.5 0.4 0.3; do send "move 3 0.2 $y"; done
 send "up 3"
@@ -162,19 +169,23 @@ expect web "/log/scrolled/true"
 echo "ok: a tap clicks, two fingers arrive, a drag scrolls"
 
 touches=$(grep -c /log/touchstart "$WORK/web.log")
-tap 0.04 0.12
-expect web "/log/key/32769"
-tap 0.04 0.38
+tap $BX $PLAY
 expect web "/log/play"
 sleep 6
 shot 3-playing
 fps=$(grep '^frames' "$WORK/app.log" | tail -4 | awk '{ n += $2 } END { print n / NR }')
-tap 0.04 0.88
+tap $BX $PLUS
 expect web "/log/seeked/1[5-9]"
-tap 0.04 0.38
+tap $BX $PLAY
 expect web "/log/pause"
+tap $BX $BACK
+expect web "/log/key/32769"
 [ "$(grep -c /log/touchstart "$WORK/web.log")" = "$touches" ] || fail "a finger on a button reached the page"
-echo "ok: the buttons go back, play, seek and pause"
+sleep 0.5
+tap $BX $PLUS
+expect_more=$((touches + 1))
+[ "$(grep -c /log/touchstart "$WORK/web.log")" = "$expect_more" ] || fail "the video buttons stayed after Back"
+echo "ok: the buttons play, seek, pause and go back; those for videos only show with one"
 
 send "down 4 0.995 0.4" "down 5 0.995 0.6"
 for x in 0.97 0.94 0.91 0.88 0.85; do send "move 4 $x 0.4" "move 5 $x 0.6"; done
@@ -182,4 +193,4 @@ send "up 4" "up 5"
 expect web "/log/touchcancel/"
 shot 4-panel
 echo "ok: the panel gesture takes the fingers back"
-echo "ok: the video arrived with $fps frames a second (2344x720, no GPU)"
+echo "ok: the video arrived with $fps frames a second (2560x720, no GPU)"

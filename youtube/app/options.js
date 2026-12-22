@@ -44,22 +44,20 @@ function seedConfig(file) {
     if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(FIRST_SETTINGS, null, 4))
 }
 
-// A bar with the buttons on the left, the page beside it. The page keeps the full
-// height, so a 16:9 video on a wide screen loses nothing.
+// Where the buttons lie over the picture (x, y, width, height from 0 to 1): a column on
+// the right, beside a centered 16:9 video on a wide screen. It keeps clear of the edge,
+// where Touchveil's panel gesture starts.
 function layout(width, height, count) {
-    const barWidth = Math.round(Math.min(width * 0.1, height * 0.3))
-    const gap = Math.round(height * 0.02)
-    const h = (height - gap * (count + 1)) / count
-    return {
-        bar: { x: 0, y: 0, width: barWidth, height },
-        page: { x: barWidth, y: 0, width: width - barWidth, height },
-        buttons: Array.from({ length: count }, (_, i) => [
-            gap / width,
-            (gap + i * (h + gap)) / height,
-            (barWidth - 2 * gap) / width,
-            h / height
-        ])
-    }
+    const gap = height * 0.02
+    const w = Math.min(width * 0.1, height * 0.25)
+    const h = Math.min((height - gap * (count + 1)) / count, w)
+    const x = width * 0.95 - w
+    return Array.from({ length: count }, (_, i) => [
+        x / width,
+        (height - (count - i) * (h + gap)) / height,
+        w / width,
+        h / height
+    ])
 }
 
 module.exports = { parseArgs, seedConfig, layout }
