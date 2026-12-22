@@ -1,0 +1,29 @@
+#!/bin/sh
+# Firefox as a Touchveil app, with a profile of its own and nothing but the page.
+#
+#   touchveil-firefox [LINK] [touchveil-window options]
+#   touchveil-firefox --setup   the same profile as a normal window on the desktop, to
+#                               sign in and to install add-ons; close it when done
+set -eu
+SHARE=$(dirname "$(readlink -f "$0")")/../share/touchveil-firefox
+PROFILE=${XDG_DATA_HOME:-$HOME/.local/share}/touchveil-firefox/profile
+FIREFOX=${TOUCHVEIL_FIREFOX:-firefox}
+LINK=https://www.youtube.com/
+mkdir -p "$PROFILE/chrome"
+cp "$SHARE/userChrome.css" "$PROFILE/chrome/"
+
+if [ "${1:-}" = --setup ]; then
+    grep -v -e stylesheets -e devPixelsPerPx "$SHARE/user.js" >"$PROFILE/user.js"
+    # Both were saved in the profile the last time.
+    echo 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);' >>"$PROFILE/user.js"
+    echo 'user_pref("layout.css.devPixelsPerPx", "-1.0");' >>"$PROFILE/user.js"
+    exec "$FIREFOX" --no-remote --profile "$PROFILE" "$LINK" https://addons.mozilla.org/firefox/addon/ublock-origin/
+fi
+cp "$SHARE/user.js" "$PROFILE/"
+case ${1:-} in
+    http*) LINK=$1; shift ;;
+esac
+export MOZ_ENABLE_WAYLAND=1
+unset GTK_IM_MODULE # the on-screen keyboard is told about text fields over Wayland
+exec "$(dirname "$(readlink -f "$0")")/touchveil-window" --title=YouTube "$@" -- \
+    "$FIREFOX" --no-remote --profile "$PROFILE" "$LINK"

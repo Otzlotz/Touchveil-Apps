@@ -1,0 +1,2 @@
+/* Only the page: no tabs, no address bar. */
+#navigator-toolbox { display: none !important }

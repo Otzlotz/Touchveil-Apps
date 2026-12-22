@@ -1,0 +1,22 @@
+# Any program on the touchscreen (prototype)
+
+`touchveil-window PROGRAM` runs a Wayland program as a Touchveil app, in a compositor of
+its own that has no screen. The picture goes to the touchscreen through the Touchveil SDK
+as GPU buffers, the fingers arrive as real Wayland touches. The desktop's compositor is
+not involved, so a game that grabs the pointer there does not matter.
+
+`touchveil-firefox` uses it for YouTube in Firefox, with a profile of its own and without
+tabs or an address bar:
+
+- An on-screen keyboard appears when a text field has the focus.
+- Beside a fullscreen video there are large buttons for 10 seconds back and on.
+- Leaving the app pauses what plays, coming back plays on.
+
+```sh
+./install.sh                 # to ~/.local
+touchveil-firefox --setup    # once, on the desktop: sign in, install an ad blocker
+touchveil-firefox            # on the touchscreen
+```
+
+`TOUCHVEIL_FIREFOX` names another Firefox, `TOUCHVEIL_RENDER_NODE` another GPU,
+`TOUCHVEIL_WINDOW_STATS=1` prints the frames of every second.
