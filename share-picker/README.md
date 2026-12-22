@@ -15,7 +15,7 @@ appears after 20 seconds, and without Touchveil right away.
 ./install.sh
 ```
 
-This builds the program (Rust 1.92 or newer) and installs it to `~/.local/bin`
+This builds the program (Rust 1.96 or newer) and installs it to `~/.local/bin`
 (`PREFIX=/usr/local ./install.sh` for another place). The Touchveil SDK comes from
 Touchveil's repository, which is private: git needs access to it.
 

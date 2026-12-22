@@ -3,7 +3,7 @@ name = "touchveil-share-picker"
 description = "Asks on the touchscreen what to share: the picker of xdg-desktop-portal-hyprland, as a Touchveil app"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.92"
+rust-version = "1.96"
 license = "GPL-3.0-or-later"
 
 [dependencies]
