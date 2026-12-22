@@ -2,10 +2,11 @@
 
 When Discord, OBS or a browser wants to share the screen under Hyprland,
 xdg-desktop-portal-hyprland asks what to share. With this program the question comes up
-on the touchscreen: tap a monitor or a window, or *Don't share*.
+on the touchscreen, as a Touchveil app: monitors and windows with a small live picture,
+tap one to share it, or *Don't share*.
 
-It needs a Touchveil version that knows the question. Without one, or when Touchveil is
-not running, the portal's normal dialog appears as before.
+It works with Touchveil as it is. Without Touchveil the portal's normal dialog appears as
+before.
 
 ## Install
 
@@ -14,8 +15,10 @@ not running, the portal's normal dialog appears as before.
 ```
 
 This builds the program (Rust 1.92 or newer) and installs it to `~/.local/bin`
-(`PREFIX=/usr/local ./install.sh` for another place). Then name it in
-`~/.config/hypr/xdph.conf`, with its full path (no `~`):
+(`PREFIX=/usr/local ./install.sh` for another place). The Touchveil SDK comes from
+Touchveil's repository, which is private: git needs access to it.
+
+Then name the program in `~/.config/hypr/xdph.conf`, with its full path (no `~`):
 
 ```
 screencopy {
@@ -23,20 +26,34 @@ screencopy {
 }
 ```
 
-and restart the portal: `systemctl --user restart xdg-desktop-portal-hyprland`.
+and restart the portal: `systemctl --user restart xdg-desktop-portal-hyprland`. To undo
+it, remove the line and restart the portal again.
 
-To undo it, remove the line and restart the portal again.
+Touchveil asks once whether it may show "Share screen": tap *Always show*. Or allow it
+beforehand in `~/.config/touchveil/config.toml`:
 
-## How it works
+```toml
+[streams]
+always_show = ["Share screen"]
+```
 
-The portal starts the picker with the windows and (version 1.5 and later) monitors in
-`XDPH_*` variables and reads `[SELECTION]<flags>/screen:NAME` or `/window:ID` from its
-output. The picker passes the lists on to Touchveil's overlay over a Unix socket next to
-the one of Touchveil's daemon (see [protocol.rs](src/protocol.rs)) and prints the answer.
-If the question is not on the touchscreen within 3 seconds, it starts
-`hyprland-share-picker`, the portal's own dialog.
+## Use
 
-*Remember* on the touchscreen allows the program to share the same again without asking,
-if it supports that. The portal does not say which program asks.
+- A tap on a monitor or window shares it. Monitors come first, then the windows, the last
+  used one first. Swipe up for more.
+- *Remember* allows the program to share the same again without asking, if it supports
+  that.
+- *Don't share*, or closing the overlay, shares nothing.
+- *Normal dialog* opens the portal's own dialog (`hyprland-share-picker`), for example to
+  share a region. It also opens when Touchveil is not running, or does not show the
+  question within 4 seconds (20 seconds as long as Touchveil's box asks first).
 
-Tests: `cargo test`.
+The portal does not tell which program asks, so the question cannot name it.
+
+## Tests
+
+`cargo test`, and with a real Touchveil overlay in a headless Sway:
+
+```sh
+cargo build && ./test.py /path/to/touchveil-overlay
+```
