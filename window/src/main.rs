@@ -18,9 +18,10 @@ use media::Command;
 use options::Options;
 use smithay::reexports::wayland_server::{Display, ListeningSocket};
 use state::State;
-use std::os::fd::{AsFd, AsRawFd};
+use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::CommandExt;
 use std::process::ExitCode;
+use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use touchveil::{Event, Surface};
@@ -54,6 +55,34 @@ fn main() -> ExitCode {
     }
 }
 
+/// How long nothing at all may happen: the media player's state and the end of the program
+/// are only looked at.
+const LOOK: Duration = Duration::from_millis(100);
+const LOOK_HIDDEN: Duration = Duration::from_millis(500);
+/// While something of ours waits for its time (a held key, a finger at the edge).
+const SOON: Duration = Duration::from_millis(8);
+
+/// Hands on Touchveil's events, and wakes the main loop for each through the returned
+/// descriptor.
+fn events(surface: Arc<Surface>) -> Result<(Receiver<Event>, Arc<OwnedFd>), Error> {
+    let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    let wake = Arc::new(unsafe { OwnedFd::from_raw_fd(fd) });
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let waker = wake.clone();
+    std::thread::spawn(move || {
+        while let Some(event) = surface.wait_event(None) {
+            if sender.send(event).is_err() {
+                return;
+            }
+            unsafe { libc::eventfd_write(waker.as_raw_fd(), 1) };
+        }
+    });
+    Ok((receiver, wake))
+}
+
 fn run(options: &Options) -> Result<ExitCode, Error> {
     let (width, height) = options.size;
     let open = |gpu| {
@@ -74,6 +103,13 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
         Some(Err(e)) => return Err(e.into()),
         None => (open(false)?, Some(options.size)),
     };
+    if memory.is_some() {
+        // Touchveil may look before there is a picture.
+        let black = [0, 0, 0, 255].repeat((width * height) as usize);
+        surface.submit_rgba(&black, width as usize * 4)?;
+    }
+    let surface = Arc::new(surface);
+    let (events, wake) = events(surface.clone())?;
     let mut display: Display<State> = Display::new()?;
     let mut renderer = render::Renderer::new(memory)?;
     let mut state = State::new(&display.handle(), &mut renderer, options)?;
@@ -108,14 +144,20 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
                 .insert_client(stream, Arc::new(state::ClientState::default()))?;
         }
         display.dispatch_clients(&mut state)?;
-        while let Some(event) = surface.poll_event() {
+        let mut count = 0;
+        unsafe { libc::eventfd_read(wake.as_raw_fd(), &mut count) };
+        while let Ok(event) = events.try_recv() {
             match event {
                 Event::Shown => {
+                    state.suspend(false);
                     state.dirty = true;
                     next = Instant::now();
                     buttons.media.send(Command::Return);
                 }
-                Event::Hidden => buttons.media.send(Command::Leave),
+                Event::Hidden => {
+                    buttons.media.send(Command::Leave);
+                    state.suspend(true);
+                }
                 _ => {}
             }
             if !buttons.handle(event, &mut state) {
@@ -127,8 +169,9 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
         buttons.type_from_desk(&mut state);
         buttons.update(&surface, &mut state)?;
 
+        // Only a commit of the program brings a new picture, or asks for the next one.
         let now = Instant::now();
-        if now >= next {
+        if state.dirty && now >= next {
             let fps = if surface.is_shown() {
                 options.fps
             } else {
@@ -136,7 +179,7 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
             };
             let step = Duration::from_secs(1) / fps;
             next = (next + step).max(now);
-            if state.dirty && renderer.send(&state, &surface)? {
+            if renderer.send(&state, &surface)? {
                 state.dirty = false;
                 frames += 1;
             }
@@ -151,10 +194,17 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
             return Ok(ExitCode::from(status.code().unwrap_or(1) as u8));
         }
 
-        // Touches come from the SDK's own thread; look for them at least every 4 ms.
-        let wait = next
-            .saturating_duration_since(Instant::now())
-            .min(Duration::from_millis(4));
+        let mut wait = if surface.is_shown() {
+            LOOK
+        } else {
+            LOOK_HIDDEN
+        };
+        if state.dirty {
+            wait = wait.min(next.saturating_duration_since(Instant::now()));
+        }
+        if state.waits() || buttons.waits() {
+            wait = wait.min(SOON);
+        }
         let poll_fd = |fd: i32| libc::pollfd {
             fd,
             events: libc::POLLIN,
@@ -163,7 +213,16 @@ fn run(options: &Options) -> Result<ExitCode, Error> {
         let mut fds = [
             poll_fd(display.as_fd().as_raw_fd()),
             poll_fd(listener.as_fd().as_raw_fd()),
+            poll_fd(wake.as_raw_fd()),
+            // Negative: not looked at.
+            poll_fd(buttons.desk_fd()),
         ];
-        unsafe { libc::poll(fds.as_mut_ptr(), 2, wait.as_micros().div_ceil(1000) as i32) };
+        unsafe {
+            libc::poll(
+                fds.as_mut_ptr(),
+                fds.len() as libc::nfds_t,
+                wait.as_micros().div_ceil(1000) as i32,
+            )
+        };
     }
 }

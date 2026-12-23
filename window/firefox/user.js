@@ -18,3 +18,16 @@ user_pref("browser.aboutwelcome.enabled", false);
 user_pref("full-screen-api.warning.timeout", 0);
 user_pref("full-screen-api.transition-duration.enter", "0 0");
 user_pref("full-screen-api.transition-duration.leave", "0 0");
+// Memory: no spare processes for tabs that never come, no pages kept for going back
+// (YouTube does not leave its page), no new tab page.
+user_pref("dom.ipc.processPrelaunch.enabled", false);
+user_pref("browser.sessionhistory.max_total_viewers", 0);
+user_pref("browser.newtab.preload", false);
+user_pref("browser.newtabpage.enabled", false);
+// Nothing in the background that this app has no use for.
+user_pref("browser.sessionstore.interval", 600000);
+user_pref("browser.ml.enable", false);
+user_pref("browser.translations.enable", false);
+user_pref("app.normandy.enabled", false);
+user_pref("toolkit.telemetry.unified", false);
+user_pref("datareporting.healthreport.uploadEnabled", false);

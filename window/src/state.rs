@@ -245,6 +245,26 @@ impl State {
         }
     }
 
+    /// Whether a finger waits for its time.
+    pub fn waits(&self) -> bool {
+        !self.held.is_empty()
+    }
+
+    /// Nobody sees the windows (or somebody does again): browsers then stop drawing and
+    /// slow down their pages' timers.
+    pub fn suspend(&mut self, suspend: bool) {
+        for toplevel in self.windows.iter().filter_map(|w| w.toplevel()) {
+            toplevel.with_pending_state(|s| {
+                if suspend {
+                    s.states.set(xdg_toplevel::State::Suspended);
+                } else {
+                    s.states.unset(xdg_toplevel::State::Suspended);
+                }
+            });
+            toplevel.send_pending_configure();
+        }
+    }
+
     /// Hands on the fingers that are no gesture.
     pub fn release_held(&mut self) {
         self.release(|h| !h.is_gesture());

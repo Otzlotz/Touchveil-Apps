@@ -19,11 +19,14 @@ pub enum Command {
     Leave,
     /// Plays on, but only what `Leave` had paused.
     Return,
+    /// Whether `seekable` is wanted; looking for it costs a little.
+    Watch(bool),
 }
 
 pub struct Media {
     commands: Sender<Command>,
     seekable: Arc<Mutex<bool>>,
+    watched: bool,
 }
 
 impl Media {
@@ -38,14 +41,26 @@ impl Media {
             }
             *shared.lock().unwrap() = false;
         });
-        Self { commands, seekable }
+        Self {
+            commands,
+            seekable,
+            watched: false,
+        }
     }
 
     pub fn send(&self, command: Command) {
         let _ = self.commands.send(command);
     }
 
-    /// Something with a length is open, playing or paused.
+    /// Keeps `seekable` up to date, or stops that.
+    pub fn watch(&mut self, watch: bool) {
+        if watch != self.watched {
+            self.watched = watch;
+            self.send(Command::Watch(watch));
+        }
+    }
+
+    /// Something with a length is open, playing or paused. Only while watched.
     pub fn seekable(&self) -> bool {
         *self.seekable.lock().unwrap()
     }
@@ -55,12 +70,20 @@ fn run(pid: u32, commands: Receiver<Command>, seekable: &Mutex<bool>) -> zbus::R
     let bus = Connection::session()?;
     let dbus = DBusProxy::new(&bus)?;
     let mut paused = false;
+    let mut every = Duration::MAX;
     loop {
-        let command = match commands.recv_timeout(LOOK_EVERY) {
+        let command = match commands.recv_timeout(every) {
             Ok(command) => Some(command),
             Err(RecvTimeoutError::Timeout) => None,
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
         };
+        if let Some(Command::Watch(watch)) = command {
+            every = if watch { LOOK_EVERY } else { Duration::MAX };
+            if !watch {
+                *seekable.lock().unwrap() = false;
+                continue;
+            }
+        }
         let player = find(&bus, &dbus, pid);
         *seekable.lock().unwrap() = player.as_ref().is_some_and(has_length);
         let (Some(player), Some(command)) = (player, command) else {
@@ -81,7 +104,7 @@ fn run(pid: u32, commands: Receiver<Command>, seekable: &Mutex<bool>) -> zbus::R
             Command::Return if std::mem::take(&mut paused) => {
                 player.call_method("Play", &()).map(drop)
             }
-            Command::Leave | Command::Return => Ok(()),
+            Command::Leave | Command::Return | Command::Watch(_) => Ok(()),
         };
     }
 }
