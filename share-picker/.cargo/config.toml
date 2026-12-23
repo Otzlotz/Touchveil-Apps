@@ -1,3 +1,0 @@
-# The SDK comes from a private repository: use git's own sign-in.
-[net]
-git-fetch-with-cli = true

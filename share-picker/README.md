@@ -16,8 +16,8 @@ appears after 20 seconds, and without Touchveil right away.
 ```
 
 This builds the program (Rust 1.96 or newer) and installs it to `~/.local/bin`
-(`PREFIX=/usr/local ./install.sh` for another place). The Touchveil SDK comes from
-Touchveil's repository, which is private: git needs access to it.
+(`PREFIX=/usr/local ./install.sh` for another place). Cargo fetches the Touchveil SDK
+from [Touchveil's repository](https://github.com/Otzlotz/Touchveil).
 
 Then name the program in `~/.config/hypr/xdph.conf`, with its full path (no `~`):
 
