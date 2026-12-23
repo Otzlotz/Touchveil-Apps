@@ -5,6 +5,7 @@ use crate::desk::{Desk, Input};
 use crate::keys::{self, Action, Key, Layer};
 use crate::media::{Command, Media};
 use crate::state::State;
+use std::os::fd::{AsFd, AsRawFd};
 use std::time::{Duration, Instant};
 use touchveil::{Button, Event, Surface};
 
@@ -125,6 +126,16 @@ impl Buttons {
         true
     }
 
+    /// Whether something waits for its time: a held key, or what a tap turns out to be.
+    pub fn waits(&self) -> bool {
+        self.held.is_some() || self.tap.is_some_and(|t| t.elapsed() < TAP.end)
+    }
+
+    /// Where the desktop's keyboard is heard, -1 without one.
+    pub fn desk_fd(&self) -> i32 {
+        self.desk.as_ref().map_or(-1, |d| d.as_fd().as_raw_fd())
+    }
+
     /// Hands on what is typed on the desktop's keyboard.
     pub fn type_from_desk(&mut self, state: &mut State) {
         let Some(desk) = &mut self.desk else {
@@ -204,6 +215,7 @@ impl Buttons {
         }
         let active = state.text_input.active();
         let real = self.update_desk(active, surface.is_shown());
+        self.media.watch(state.fullscreen && surface.is_shown());
         self.update_others(surface, state, active && real)?;
         if !active {
             self.hidden = false;
