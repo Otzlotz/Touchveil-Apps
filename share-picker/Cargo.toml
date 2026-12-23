@@ -8,7 +8,7 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 # Touchveil's SDK: picture to the touchscreen, touches back.
-touchveil-sdk = { git = "https://github.com/Otzlotz/touchveil-ai", rev = "b49bc0d13c2c2668532879a7deff66227534fa8f" }
+touchveil-sdk = { git = "https://github.com/Otzlotz/Touchveil", rev = "f80363fc0e1e01bc00aac98c8ca456b655b63795" }
 # The interface, drawn into memory.
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "software-renderer-systemfonts"] }
 serde = { version = "1", features = ["derive"] }

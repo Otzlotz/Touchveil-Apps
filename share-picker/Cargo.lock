@@ -4061,7 +4061,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 [[package]]
 name = "touchveil-sdk"
 version = "0.3.0"
-source = "git+https://github.com/Otzlotz/touchveil-ai?rev=b49bc0d13c2c2668532879a7deff66227534fa8f#b49bc0d13c2c2668532879a7deff66227534fa8f"
+source = "git+https://github.com/Otzlotz/Touchveil?rev=f80363fc0e1e01bc00aac98c8ca456b655b63795#f80363fc0e1e01bc00aac98c8ca456b655b63795"
 dependencies = [
  "libc",
  "pipewire",

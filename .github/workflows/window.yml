@@ -1,4 +1,4 @@
-# It needs the private Touchveil SDK, so it is not built here.
+# Only the quick checks; the program itself is not built here.
 name: window
 
 on:

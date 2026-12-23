@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 # Touchveil's SDK: picture to the touchscreen, touches back.
-touchveil-sdk = { git = "https://github.com/Otzlotz/touchveil-ai", rev = "b49bc0d13c2c2668532879a7deff66227534fa8f" }
+touchveil-sdk = { git = "https://github.com/Otzlotz/Touchveil", rev = "f80363fc0e1e01bc00aac98c8ca456b655b63795" }
 smithay = { version = "0.7.1", default-features = false, features = ["wayland_frontend", "desktop", "renderer_gl", "backend_drm", "backend_gbm"] }
 libc = "0.2"
 # The desktop's keyboard for text fields.
