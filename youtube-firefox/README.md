@@ -1,4 +1,4 @@
-# YouTube and other programs on the touchscreen
+# YouTube Firefox
 
 `touchveil-window PROGRAM` runs a Wayland program as a Touchveil app, in a compositor of
 its own that has no screen. The picture goes to the touchscreen through the Touchveil SDK
@@ -22,7 +22,7 @@ tabs or an address bar:
 ```sh
 ./install.sh                 # to ~/.local
 touchveil-firefox --setup    # once, on the desktop: sign in, install an ad blocker
-touchveil-firefox            # on the touchscreen, also in the menu as "YouTube (Touchveil)"
+touchveil-firefox            # on the touchscreen, also in the menu as "YouTube Firefox"
 touchveil-firefox https://youtu.be/…   # a video, also while the app is running
 ```
 
