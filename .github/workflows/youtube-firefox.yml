@@ -1,12 +1,12 @@
 # Only the quick checks; the program itself is not built here.
-name: window
+name: youtube-firefox
 
 on:
   push:
     branches: [main]
-    paths: ["window/**", ".github/workflows/window.yml"]
+    paths: ["youtube-firefox/**", ".github/workflows/youtube-firefox.yml"]
   pull_request:
-    paths: ["window/**", ".github/workflows/window.yml"]
+    paths: ["youtube-firefox/**", ".github/workflows/youtube-firefox.yml"]
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: window
+        working-directory: youtube-firefox
     steps:
       - uses: actions/checkout@v4
       - name: shellcheck

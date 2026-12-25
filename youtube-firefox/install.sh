@@ -21,8 +21,8 @@ mkdir -p "$(dirname "$DESKTOP")"
 cat >"$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
-Name=YouTube (Touchveil)
-Comment=YouTube on the touchscreen
+Name=YouTube Firefox
+Comment=YouTube in Firefox on the touchscreen
 Exec=$PREFIX/bin/touchveil-firefox %u
 Icon=youtube
 Terminal=false

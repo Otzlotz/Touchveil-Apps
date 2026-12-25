@@ -36,5 +36,5 @@ case ${1:-} in
 esac
 export MOZ_ENABLE_WAYLAND=1
 unset GTK_IM_MODULE # text fields are announced over Wayland, for the keyboard
-exec "$(dirname "$(readlink -f "$0")")/touchveil-window" --title=YouTube "$@" -- \
+exec "$(dirname "$(readlink -f "$0")")/touchveil-window" --title="YouTube Firefox" "$@" -- \
     "$FIREFOX" --profile "$PROFILE" "$LINK"
